@@ -6,8 +6,12 @@ use App\Http\Requests\StoreSessionRequest;
 use App\Http\Requests\UpdateSessionRequest;
 use App\Http\Resources\SessionResource;
 use App\Models\Session;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 
 class SessionController extends Controller
@@ -15,11 +19,24 @@ class SessionController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
         Gate::authorize('viewAny', Session::class);
 
-        return SessionResource::collection(Session::query()->paginate());
+        $sessions = Session::query()
+            ->when($request->has('mine') ? $request->user() : null, fn (Builder $query, User $user) => $query->forUser($user))
+            ->when($request->input('training_id'), fn (Builder $query, string $trainingId) => $query->where('training_id', $trainingId))
+            ->when($request->input('academic_period_id'), fn (Builder $query, string $academicPeriodId) => $query->where('academic_period_id', $academicPeriodId))
+            ->when($request->input('trainer_id'), fn (Builder $query, string $trainerId) => $query->forTrainer($trainerId))
+            ->when($request->input('batch_type_id'), fn (Builder $query, string $batchTypeId) => $query->whereHas('batches', fn (Builder $batch) => $batch->where('batch_type_id', $batchTypeId)))
+            ->when($request->input('from'), fn (Builder $query, string $from) => $query->where('time', '>=', Carbon::parse($from)))
+            ->when($request->input('to'), function (Builder $query, string $to) {
+                $query->whereDate('time', '<=', Carbon::parse($to)->endOfDay());
+            })
+            ->orderBy('time')
+            ->paginate();
+
+        return SessionResource::collection($sessions);
     }
 
     /**
