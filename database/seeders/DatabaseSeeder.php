@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
                 TrainerSeeder::class,
                 TraineeSeeder::class,
                 BatchTypeSeeder::class,
+                AcademicPeriodSeeder::class,
                 TrainingSeeder::class,
                 SessionSeeder::class,
                 BatchSeeder::class,

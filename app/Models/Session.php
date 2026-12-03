@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[ObservedBy(SessionObserver::class)]
-#[Fillable('training_id', 'time', 'duration')]
+#[Fillable('training_id', 'academic_period_id', 'time', 'duration')]
 #[Table('training_sessions')]
 class Session extends Model
 {
@@ -32,6 +32,11 @@ class Session extends Model
     public function training(): BelongsTo
     {
         return $this->belongsTo(Training::class);
+    }
+
+    public function academicPeriod(): BelongsTo
+    {
+        return $this->belongsTo(AcademicPeriod::class);
     }
 
     public function batches(): HasMany

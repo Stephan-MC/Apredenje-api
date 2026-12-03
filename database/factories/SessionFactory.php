@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\AcademicPeriod;
 use App\Models\Session;
 use App\Models\Training;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -20,6 +21,7 @@ class SessionFactory extends Factory
     {
         return [
             'training_id' => Training::factory(),
+            'academic_period_id' => AcademicPeriod::factory(),
             'time' => fake()->dateTimeBetween('now', '+2 months'),
             'duration' => fake()->randomElement([60, 90, 120, 180]),
         ];

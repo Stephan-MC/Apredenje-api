@@ -24,7 +24,7 @@ class Trainee extends User
     }
 
     /**
-     * @return HasManyThrough<\App\Models\Result::class, \App\Models\Student::class, $this>
+     * @return HasManyThrough<Result::class, Student::class, $this>
      */
     public function results(): HasManyThrough
     {
@@ -44,7 +44,7 @@ class Trainee extends User
     public function enrolledTrainings(): BelongsToMany
     {
         return $this->belongsToMany(Training::class, 'students', 'trainee_id', 'training_id')
-            ->withPivot(['fee', 'fee_reason', 'registrar_id'])
+            ->withPivot(['academic_period_id', 'fee', 'fee_reason', 'registrar_id'])
             ->using(Student::class);
     }
 }

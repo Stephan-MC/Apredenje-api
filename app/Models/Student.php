@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 
 #[ObservedBy(StudentObserver::class)]
 #[UsePolicy(StudentPolicy::class)]
-#[Fillable('trainee_id', 'training_id', 'registrar_id', 'fee', 'fee_reason')]
+#[Fillable('trainee_id', 'training_id', 'academic_period_id', 'registrar_id', 'fee', 'fee_reason')]
 #[Table('students')]
 class Student extends Pivot
 {
@@ -37,6 +37,11 @@ class Student extends Pivot
     public function training(): BelongsTo
     {
         return $this->belongsTo(Training::class, 'training_id');
+    }
+
+    public function academicPeriod(): BelongsTo
+    {
+        return $this->belongsTo(AcademicPeriod::class);
     }
 
     public function registrar(): BelongsTo

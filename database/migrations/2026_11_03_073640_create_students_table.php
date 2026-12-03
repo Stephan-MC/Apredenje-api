@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AcademicPeriod;
 use App\Models\Staff;
 use App\Models\Trainee;
 use App\Models\Training;
@@ -20,6 +21,7 @@ return new class extends Migration
                 ->constrained('users')
                 ->cascadeOnDelete();
             $table->foreignIdFor(Training::class, 'training_id')->constrained('trainings')->cascadeOnDelete();
+            $table->foreignIdFor(AcademicPeriod::class)->constrained()->cascadeOnDelete();
             $table->foreignIdFor(Staff::class, 'registrar_id')
                 ->nullable()
                 ->constrained('users')
@@ -27,6 +29,8 @@ return new class extends Migration
             $table->decimal('fee', 12, 2)->nullable();
             $table->string('fee_reason')->nullable();
             $table->datetimes();
+
+            $table->unique(['trainee_id', 'training_id', 'academic_period_id']);
         });
     }
 

@@ -20,6 +20,7 @@ class UpdateQuizRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'academic_period_id' => ['sometimes', 'required', 'string', 'exists:academic_periods,id'],
             'mark' => ['sometimes', 'required', 'integer', 'min:1'],
         ];
     }

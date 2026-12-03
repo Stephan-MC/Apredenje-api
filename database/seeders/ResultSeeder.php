@@ -17,7 +17,11 @@ class ResultSeeder extends Seeder
         $created = 0;
 
         foreach ($students as $student) {
-            foreach ($student->training?->quizzes ?? collect() as $quiz) {
+            $quizzes = $student->training?->quizzes
+                ?->where('academic_period_id', $student->academic_period_id)
+                ?? collect();
+
+            foreach ($quizzes as $quiz) {
                 Result::factory()->create([
                     'student_id' => $student->id,
                     'quiz_id' => $quiz->id,

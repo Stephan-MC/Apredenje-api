@@ -24,6 +24,7 @@ class QuizResource extends JsonResource
         return [
             'id' => $this->resource->id,
             'training_id' => $this->resource->training_id,
+            'academic_period_id' => $this->resource->academic_period_id,
             'mark' => $this->resource->mark,
         ];
     }

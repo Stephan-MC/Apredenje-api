@@ -23,6 +23,7 @@ class StoreQuizRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'academic_period_id' => ['required', 'string', 'exists:academic_periods,id'],
             'mark' => ['required', 'integer', 'min:1'],
         ];
     }

@@ -20,6 +20,7 @@ class StoreSessionRequest extends FormRequest
     {
         return [
             'training_id' => ['required', 'string', 'exists:trainings,id'],
+            'academic_period_id' => ['required', 'string', 'exists:academic_periods,id'],
             'time' => ['required', 'date'],
             'duration' => ['required', 'integer', 'min:1'],
         ];

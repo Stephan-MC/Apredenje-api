@@ -12,6 +12,7 @@ class SessionResource extends JsonResource
         return [
             'id' => $this->id,
             'training_id' => $this->training_id,
+            'academic_period_id' => $this->academic_period_id,
             'time' => $this->time,
             'duration' => $this->duration,
             'created_at' => $this->created_at,

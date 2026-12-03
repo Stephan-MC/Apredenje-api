@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\AcademicPeriod;
 use App\Models\Staff;
 use App\Models\Student;
 use App\Models\Trainee;
@@ -33,6 +34,8 @@ class StudentSeeder extends Seeder
             $staff = Staff::factory()->count(2)->create();
         }
 
+        $period = AcademicPeriod::query()->first() ?? AcademicPeriod::factory()->create();
+
         foreach ($trainees as $trainee) {
             $selectedTrainings = $trainings->shuffle()->take(min(2, $trainings->count()));
 
@@ -40,6 +43,7 @@ class StudentSeeder extends Seeder
                 Student::factory()->create([
                     'trainee_id' => $trainee->id,
                     'training_id' => $training->id,
+                    'academic_period_id' => $period->id,
                     'registrar_id' => $staff->random()->id,
                     'fee' => (int) $training->fee,
                 ]);

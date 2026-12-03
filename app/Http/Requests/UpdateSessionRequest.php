@@ -21,6 +21,7 @@ class UpdateSessionRequest extends FormRequest
     {
         return [
             'training_id' => ['sometimes', 'required', 'string', 'exists:trainings,id'],
+            'academic_period_id' => ['sometimes', 'required', 'string', 'exists:academic_periods,id'],
             'time' => ['sometimes', 'required', 'date'],
             'duration' => ['sometimes', 'required', 'integer', 'min:1'],
         ];
