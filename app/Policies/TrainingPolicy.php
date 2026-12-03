@@ -48,7 +48,7 @@ class TrainingPolicy
      */
     public function update(User $user, Training $training): bool
     {
-        return $user->isAn('admin') || ($user->isA('trainer') && $training->trainer_id === $user->id);
+        return $user->isAn('admin');
     }
 
     /**
