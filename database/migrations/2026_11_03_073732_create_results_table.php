@@ -2,7 +2,6 @@
 
 use App\Models\Quiz;
 use App\Models\Student;
-use App\Models\User;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -21,7 +20,7 @@ return new class extends Migration
             $table->unsignedInteger('mark');
             $table->datetimes();
 
-            $table->unique('student_id', 'quiz_id');
+            $table->unique(['student_id', 'quiz_id']);
         });
     }
 
