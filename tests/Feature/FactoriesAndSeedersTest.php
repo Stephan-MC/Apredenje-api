@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AcademicPeriod;
 use App\Models\Admin;
 use App\Models\Batch;
 use App\Models\BatchType;
@@ -14,6 +15,7 @@ use App\Models\Trainee;
 use App\Models\Trainer;
 use App\Models\Training;
 use App\Models\User;
+use Database\Seeders\AcademicPeriodSeeder;
 use Database\Seeders\AdminSeeder;
 use Database\Seeders\BatchSeeder;
 use Database\Seeders\BatchTypeSeeder;
@@ -45,6 +47,7 @@ describe('model factories', function () {
         $trainee = Trainee::factory()->create();
         $internship = Internship::factory()->create();
         $batchType = BatchType::factory()->create();
+        $academicPeriod = AcademicPeriod::factory()->create();
         $training = Training::factory()->create();
         $trainingWithoutTrainer = Training::factory()->withoutTrainer()->create();
         $session = Session::factory()->create();
@@ -65,6 +68,7 @@ describe('model factories', function () {
             $trainee,
             $internship,
             $batchType,
+            $academicPeriod,
             $training,
             $trainingWithoutTrainer,
             $session,
@@ -90,15 +94,18 @@ describe('model factories', function () {
             ->and($training->trainer)->toBeInstanceOf(Trainer::class)
             ->and($trainingWithoutTrainer->trainer_id)->toBeNull()
             ->and($session->training)->toBeInstanceOf(Training::class)
+            ->and($session->academicPeriod)->toBeInstanceOf(AcademicPeriod::class)
             ->and($batch->batchType)->toBeInstanceOf(BatchType::class)
             ->and($batch->session)->toBeInstanceOf(Session::class)
             ->and($batch->trainer)->toBeInstanceOf(Trainer::class)
             ->and($quiz->training)->toBeInstanceOf(Training::class)
+            ->and($quiz->academicPeriod)->toBeInstanceOf(AcademicPeriod::class)
             ->and($student->trainee)->toBeInstanceOf(Trainee::class)
             ->and($student->training)->toBeInstanceOf(Training::class)
+            ->and($student->academicPeriod)->toBeInstanceOf(AcademicPeriod::class)
             ->and($student->registrar)->toBeInstanceOf(User::class)
             ->and($studentWithoutRegistrar->registrar_id)->toBeNull()
-            ->and($result->trainee)->toBeInstanceOf(Trainee::class)
+            ->and($result->student)->toBeInstanceOf(Student::class)
             ->and($result->quiz)->toBeInstanceOf(Quiz::class)
             ->and($payment->student)->toBeInstanceOf(Student::class)
             ->and($payment->registrar)->toBeInstanceOf(User::class)
@@ -119,6 +126,7 @@ describe('individual seeders', function () {
         'TrainerSeeder' => [TrainerSeeder::class, Trainer::class],
         'TraineeSeeder' => [TraineeSeeder::class, Trainee::class],
         'BatchTypeSeeder' => [BatchTypeSeeder::class, BatchType::class],
+        'AcademicPeriodSeeder' => [AcademicPeriodSeeder::class, AcademicPeriod::class],
         'TrainingSeeder' => [TrainingSeeder::class, Training::class],
         'SessionSeeder' => [SessionSeeder::class, Session::class],
         'BatchSeeder' => [BatchSeeder::class, Batch::class],
@@ -140,6 +148,7 @@ describe('database seeder', function () {
             ->and(Trainer::query()->count())->toBe(4)
             ->and(Trainee::query()->count())->toBe(10)
             ->and(BatchType::query()->count())->toBe(6)
+            ->and(AcademicPeriod::query()->count())->toBe(3)
             ->and(Training::query()->count())->toBe(5)
             ->and(Session::query()->count())->toBe(10)
             ->and(Batch::query()->count())->toBe(10)
@@ -159,6 +168,20 @@ describe('database seeder', function () {
             ->and($systemAdmin)->not->toBeNull()
             ->and($systemAdmin->isAn('admin'))->toBeTrue()
             ->and($testUser)->not->toBeNull();
+
+        $academicPeriodIds = AcademicPeriod::query()->pluck('id')->all();
+
+        Session::query()->get()->each(function (Session $session) use ($academicPeriodIds): void {
+            expect($session->academic_period_id)->toBeIn($academicPeriodIds);
+        });
+
+        Quiz::query()->get()->each(function (Quiz $quiz) use ($academicPeriodIds): void {
+            expect($quiz->academic_period_id)->toBeIn($academicPeriodIds);
+        });
+
+        Student::query()->get()->each(function (Student $student) use ($academicPeriodIds): void {
+            expect($student->academic_period_id)->toBeIn($academicPeriodIds);
+        });
 
         $trainerIds = Trainer::query()->pluck('id')->all();
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AcademicPeriod;
 use App\Models\Admin;
 use App\Models\Payment;
 use App\Models\Quiz;
@@ -287,9 +288,12 @@ test('quizzes and payments security policies work as expected', function () {
         'trainer_id' => $trainer->id,
     ]);
 
+    $academicPeriod = AcademicPeriod::factory()->create();
+
     $student = Student::create([
         'trainee_id' => $trainee->id,
         'training_id' => $training->id,
+        'academic_period_id' => $academicPeriod->id,
         'registrar_id' => $admin->id,
         'fee' => 350,
     ]);
@@ -313,12 +317,14 @@ test('quizzes and payments security policies work as expected', function () {
 
     // Trainee cannot create quiz
     $this->postJson("/api/training/{$training->id}/quiz", [
+        'academic_period_id' => $academicPeriod->id,
         'mark' => 100,
     ])->assertForbidden();
 
     // Trainer can create quiz
     Sanctum::actingAs($trainer);
     $quizRes = $this->postJson("/api/training/{$training->id}/quiz", [
+        'academic_period_id' => $academicPeriod->id,
         'mark' => 100,
     ]);
     $quizRes->assertCreated();
@@ -451,9 +457,11 @@ test('welcome and payment notifications are queued instead of sent synchronously
         'fee' => 250,
         'trainer_id' => $trainer->id,
     ]);
+    $academicPeriod = AcademicPeriod::factory()->create();
     $student = Student::create([
         'trainee_id' => $trainee->id,
         'training_id' => $training->id,
+        'academic_period_id' => $academicPeriod->id,
         'registrar_id' => $admin->id,
         'fee' => 250,
     ]);
@@ -495,9 +503,11 @@ test('deleting a staff member preserves student registrations and linked payment
         'trainer_id' => $trainer->id,
     ]);
 
+    $academicPeriod = AcademicPeriod::factory()->create();
     $student = Student::create([
         'trainee_id' => $trainee->id,
         'training_id' => $training->id,
+        'academic_period_id' => $academicPeriod->id,
         'registrar_id' => $staff->id,
         'fee' => 400,
     ]);

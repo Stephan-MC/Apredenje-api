@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AcademicPeriod;
 use App\Models\Admin;
 use App\Models\Quiz;
 use App\Models\Staff;
@@ -230,6 +231,8 @@ describe('nested training.quiz endpoints', function () {
 
     test('admin can perform full nested crud and index only lists quizzes for the parent training', function () {
         $admin = Admin::factory()->create();
+        $academicPeriod = AcademicPeriod::factory()->create();
+        $otherAcademicPeriod = AcademicPeriod::factory()->create();
         $training = Training::factory()->create();
         $otherTraining = Training::factory()->create();
         $otherQuiz = Quiz::factory()->for($otherTraining)->create(['mark' => 80]);
@@ -237,6 +240,7 @@ describe('nested training.quiz endpoints', function () {
         Sanctum::actingAs($admin);
 
         $storeResponse = $this->postJson("/api/training/{$training->id}/quiz", [
+            'academic_period_id' => $academicPeriod->id,
             'mark' => 100,
         ]);
 
@@ -245,10 +249,12 @@ describe('nested training.quiz endpoints', function () {
                 'data' => [
                     'id',
                     'training_id',
+                    'academic_period_id',
                     'mark',
                 ],
             ])
             ->assertJsonPath('data.training_id', $training->id)
+            ->assertJsonPath('data.academic_period_id', $academicPeriod->id)
             ->assertJsonPath('data.mark', 100);
 
         $quizId = $storeResponse->json('data.id');
@@ -265,16 +271,20 @@ describe('nested training.quiz endpoints', function () {
             ->assertOk()
             ->assertJsonPath('data.id', $quizId)
             ->assertJsonPath('data.training_id', $training->id)
+            ->assertJsonPath('data.academic_period_id', $academicPeriod->id)
             ->assertJsonPath('data.mark', 100);
 
         $this->putJson("/api/training/{$training->id}/quiz/{$quizId}", [
+            'academic_period_id' => $otherAcademicPeriod->id,
             'mark' => 50,
         ])->assertOk()
+            ->assertJsonPath('data.academic_period_id', $otherAcademicPeriod->id)
             ->assertJsonPath('data.mark', 50);
 
         $this->assertDatabaseHas('quizzes', [
             'id' => $quizId,
             'training_id' => $training->id,
+            'academic_period_id' => $otherAcademicPeriod->id,
             'mark' => 50,
         ]);
 
@@ -304,14 +314,19 @@ describe('nested training.quiz endpoints', function () {
         $assignedTrainer = Trainer::factory()->create();
         $otherTrainer = Trainer::factory()->create();
         $trainee = Trainee::factory()->create();
+        $academicPeriod = AcademicPeriod::factory()->create();
         $training = Training::factory()->create(['trainer_id' => $assignedTrainer->id]);
         $existingQuiz = Quiz::factory()->for($training)->create(['mark' => 40]);
 
         // Assigned trainer can create, update, and delete quizzes on own training
         Sanctum::actingAs($assignedTrainer);
-        $created = $this->postJson("/api/training/{$training->id}/quiz", ['mark' => 60]);
+        $created = $this->postJson("/api/training/{$training->id}/quiz", [
+            'academic_period_id' => $academicPeriod->id,
+            'mark' => 60,
+        ]);
         $created->assertCreated()
-            ->assertJsonPath('data.training_id', $training->id);
+            ->assertJsonPath('data.training_id', $training->id)
+            ->assertJsonPath('data.academic_period_id', $academicPeriod->id);
         $createdQuizId = $created->json('data.id');
 
         $this->putJson("/api/training/{$training->id}/quiz/{$createdQuizId}", ['mark' => 70])
@@ -325,7 +340,7 @@ describe('nested training.quiz endpoints', function () {
         Sanctum::actingAs($otherTrainer);
         $this->getJson("/api/training/{$training->id}/quizzes")->assertOk();
         $this->getJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertOk();
-        $this->postJson("/api/training/{$training->id}/quiz", ['mark' => 90])->assertForbidden();
+        $this->postJson("/api/training/{$training->id}/quiz", ['academic_period_id' => $academicPeriod->id, 'mark' => 90])->assertForbidden();
         $this->putJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}", ['mark' => 90])->assertForbidden();
         $this->deleteJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertForbidden();
 
@@ -333,36 +348,40 @@ describe('nested training.quiz endpoints', function () {
         Sanctum::actingAs($trainee);
         $this->getJson("/api/training/{$training->id}/quizzes")->assertOk();
         $this->getJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertOk();
-        $this->postJson("/api/training/{$training->id}/quiz", ['mark' => 90])->assertForbidden();
+        $this->postJson("/api/training/{$training->id}/quiz", ['academic_period_id' => $academicPeriod->id, 'mark' => 90])->assertForbidden();
         $this->putJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}", ['mark' => 90])->assertForbidden();
         $this->deleteJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertForbidden();
 
         expect($existingQuiz->fresh()->mark)->toBe(40);
     });
 
-    test('validates quiz mark on store and update', function (array $payload) {
+    test('validates quiz mark and academic_period_id on store and update', function (array $payload, array $errorKeys) {
         $admin = Admin::factory()->create();
         $training = Training::factory()->create();
-        $quiz = Quiz::factory()->for($training)->create(['mark' => 50]);
+        $academicPeriod = AcademicPeriod::factory()->create();
+        $quiz = Quiz::factory()->for($training)->create(['mark' => 50, 'academic_period_id' => $academicPeriod->id]);
 
         Sanctum::actingAs($admin);
 
-        $this->postJson("/api/training/{$training->id}/quiz", $payload)
+        $storePayload = $payload === [] ? [] : array_merge(['academic_period_id' => $academicPeriod->id, 'mark' => 50], $payload);
+
+        $this->postJson("/api/training/{$training->id}/quiz", $storePayload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['mark']);
+            ->assertJsonValidationErrors($errorKeys);
 
         if ($payload !== []) {
             $this->putJson("/api/training/{$training->id}/quiz/{$quiz->id}", $payload)
                 ->assertUnprocessable()
-                ->assertJsonValidationErrors(['mark']);
+                ->assertJsonValidationErrors($errorKeys);
         }
 
         expect(Quiz::count())->toBe(1)
             ->and($quiz->fresh()->mark)->toBe(50);
     })->with([
-        'missing mark' => [[]],
-        'zero mark' => [['mark' => 0]],
-        'negative mark' => [['mark' => -10]],
-        'non-integer mark' => [['mark' => 'hundred']],
+        'missing required fields' => [[], ['mark', 'academic_period_id']],
+        'zero mark' => [['mark' => 0], ['mark']],
+        'negative mark' => [['mark' => -10], ['mark']],
+        'non-integer mark' => [['mark' => 'hundred'], ['mark']],
+        'non-existent academic_period_id' => [['academic_period_id' => '01ARZ3NDEKTSV4RRFFQ69G5FAV'], ['academic_period_id']],
     ]);
 });

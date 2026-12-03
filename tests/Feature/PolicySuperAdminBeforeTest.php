@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AcademicPeriod;
 use App\Models\Admin;
 use App\Models\Batch;
 use App\Models\BatchType;
@@ -45,6 +46,7 @@ test('grants super-admin pre-authorization across all standard policies while fa
         expect($plainUserGate->allows($restrictedAbility, $instance))->toBeFalse();
     }
 })->with([
+    'AcademicPeriod' => [AcademicPeriod::class, fn () => AcademicPeriod::factory()->create()],
     'Admin' => [Admin::class, fn () => Admin::factory()->create()],
     'Batch' => [Batch::class, fn () => Batch::factory()->create()],
     'BatchType' => [BatchType::class, fn () => BatchType::factory()->create()],
