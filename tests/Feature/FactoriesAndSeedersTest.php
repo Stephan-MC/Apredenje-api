@@ -85,7 +85,8 @@ describe('model factories', function () {
 
         expect($staff->isA('staff'))->toBeTrue()
             ->and($admin->isAn('admin'))->toBeTrue()
-            ->and($admin->isA('staff'))->toBeFalse()
+            ->and($admin->isA('staff'))->toBeTrue()
+            ->and($superAdmin->isA('staff'))->toBeTrue()
             ->and($superAdmin->isAn('admin'))->toBeTrue()
             ->and($superAdmin->isA('super-admin'))->toBeTrue()
             ->and($trainer->isA('trainer'))->toBeTrue()
@@ -144,7 +145,7 @@ describe('database seeder', function () {
 
         expect(User::query()->count())->toBeGreaterThan(0)
             ->and(Admin::query()->count())->toBe(3)
-            ->and(Staff::query()->count())->toBe(3)
+            ->and(Staff::query()->count())->toBe(6)
             ->and(Trainer::query()->count())->toBe(4)
             ->and(Trainee::query()->count())->toBe(10)
             ->and(BatchType::query()->count())->toBe(6)

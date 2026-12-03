@@ -36,7 +36,7 @@ class CreateSuperAdminCommand extends Command
         $existingUser = User::where('email', $email)->first();
 
         if ($existingUser !== null) {
-            $existingUser->assign(['admin', 'super-admin']);
+            $existingUser->assign(['staff', 'admin', 'super-admin']);
             BouncerFacade::refreshFor($existingUser);
 
             $this->info("User [{$existingUser->email}] has been granted super-admin access.");

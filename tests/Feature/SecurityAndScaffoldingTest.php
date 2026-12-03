@@ -53,11 +53,11 @@ test('submodels filter correctly by role via newQuery and assign role on creatio
     ]);
 
     expect($admin)->toBeInstanceOf(Staff::class)
-        ->and(Staff::count())->toBe(1)
+        ->and(Staff::count())->toBe(2)
         ->and(Admin::count())->toBe(1)
         ->and(Trainer::count())->toBe(1)
         ->and(Trainee::count())->toBe(1)
-        ->and(Staff::first()->id)->toBe($staff->id)
+        ->and(Staff::pluck('id')->all())->toEqualCanonicalizing([$staff->id, $admin->id])
         ->and(Admin::first()->id)->toBe($admin->id)
         ->and(Trainer::first()->id)->toBe($trainer->id)
         ->and(Trainee::first()->id)->toBe($trainee->id);
@@ -435,16 +435,29 @@ test('create super admin command creates a new super-admin and promotes an exist
     $created = Admin::where('email', 'cli-super@test.com')->first();
 
     expect($created)->not->toBeNull()
+        ->and($created->isA('staff'))->toBeTrue()
         ->and($created->isAn('admin'))->toBeTrue()
         ->and($created->isA('super-admin'))->toBeTrue();
 
     $existingAdmin = Admin::factory()->create(['email' => 'promote-me@test.com']);
+    $plainUser = User::factory()->create(['email' => 'promote-plain@test.com']);
 
     $this->artisan('app:create-super-admin', [
         '--email' => 'promote-me@test.com',
     ])->assertSuccessful();
 
-    expect($existingAdmin->fresh()->isA('super-admin'))->toBeTrue();
+    $this->artisan('app:create-super-admin', [
+        '--email' => 'promote-plain@test.com',
+    ])->assertSuccessful();
+
+    $promotedPlainUser = Admin::where('email', 'promote-plain@test.com')->first();
+
+    expect($existingAdmin->fresh()->isA('super-admin'))->toBeTrue()
+        ->and($promotedPlainUser)->not->toBeNull()
+        ->and($promotedPlainUser->id)->toBe($plainUser->id)
+        ->and($promotedPlainUser->isA('staff'))->toBeTrue()
+        ->and($promotedPlainUser->isAn('admin'))->toBeTrue()
+        ->and($promotedPlainUser->isA('super-admin'))->toBeTrue();
 });
 
 test('welcome and payment notifications are queued instead of sent synchronously during requests', function () {
