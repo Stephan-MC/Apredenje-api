@@ -16,7 +16,7 @@ return new class extends Migration
     {
         Schema::create('results', function (Blueprint $table) {
             $table->ulid('id')->primary();
-            $table->foreignIdFor(Student::class, 'student_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignIdFor(Student::class, 'student_id')->constrained('students')->cascadeOnDelete();
             $table->foreignIdFor(Quiz::class)->constrained()->cascadeOnDelete();
             $table->unsignedInteger('mark');
             $table->datetimes();

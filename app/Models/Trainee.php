@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 #[ObservedBy(TraineeObserver::class)]
 #[Table('users')]
@@ -22,9 +23,12 @@ class Trainee extends User
         return parent::newQuery()->whereIs('trainee');
     }
 
-    public function results(): HasMany
+    /**
+     * @return HasManyThrough<\App\Models\Result::class, \App\Models\Student::class, $this>
+     */
+    public function results(): HasManyThrough
     {
-        return $this->hasMany(Result::class, 'trainee_id');
+        return $this->hasManyThrough(Result::class, Student::class);
     }
 
     /**

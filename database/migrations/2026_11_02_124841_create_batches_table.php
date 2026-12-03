@@ -18,8 +18,13 @@ return new class extends Migration
         Schema::create('batches', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->foreignIdFor(BatchType::class)->constrained()->cascadeOnDelete();
-            $table->foreignIdFor(Session::class)->constrained()->cascadeOnDelete();
-            $table->foreignIdFor(Trainer::class)->constrained('users')->nullOnDelete();
+            $table->foreignIdFor(Session::class)
+                ->constrained()
+                ->cascadeOnDelete();
+            $table->foreignIdFor(Trainer::class)
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
             $table->datetimes();
         });
     }

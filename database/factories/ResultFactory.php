@@ -3,7 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Quiz;
-use App\Models\Result;
+use App\Models\Student;
 use App\Models\Trainee;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -20,7 +20,7 @@ class ResultFactory extends Factory
     public function definition(): array
     {
         return [
-            'trainee_id' => Trainee::factory(),
+            'student_id' => Student::factory(),
             'quiz_id' => Quiz::factory(),
             'mark' => fake()->numberBetween(0, 100),
         ];

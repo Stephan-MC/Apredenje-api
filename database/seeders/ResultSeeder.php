@@ -19,7 +19,7 @@ class ResultSeeder extends Seeder
         foreach ($students as $student) {
             foreach ($student->training?->quizzes ?? collect() as $quiz) {
                 Result::factory()->create([
-                    'trainee_id' => $student->trainee_id,
+                    'student_id' => $student->id,
                     'quiz_id' => $quiz->id,
                     'mark' => fake()->numberBetween(0, $quiz->mark),
                 ]);
