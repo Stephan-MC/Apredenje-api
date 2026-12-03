@@ -318,8 +318,10 @@ describe('nested training.quiz endpoints', function () {
         $training = Training::factory()->create(['trainer_id' => $assignedTrainer->id]);
         $existingQuiz = Quiz::factory()->for($training)->create(['mark' => 40]);
 
-        // Assigned trainer can create, update, and delete quizzes on own training
+        // Assigned trainer can view, create, update, and delete quizzes on own training
         Sanctum::actingAs($assignedTrainer);
+        $this->getJson("/api/training/{$training->id}/quizzes")->assertOk();
+        $this->getJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertOk();
         $created = $this->postJson("/api/training/{$training->id}/quiz", [
             'academic_period_id' => $academicPeriod->id,
             'mark' => 60,
@@ -336,18 +338,18 @@ describe('nested training.quiz endpoints', function () {
         $this->deleteJson("/api/training/{$training->id}/quiz/{$createdQuizId}")
             ->assertNoContent();
 
-        // Other trainer can view but cannot create, update, or delete
+        // Other trainer can list quizzes but cannot view a quiz from another trainer's training, create, update, or delete
         Sanctum::actingAs($otherTrainer);
         $this->getJson("/api/training/{$training->id}/quizzes")->assertOk();
-        $this->getJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertOk();
+        $this->getJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertForbidden();
         $this->postJson("/api/training/{$training->id}/quiz", ['academic_period_id' => $academicPeriod->id, 'mark' => 90])->assertForbidden();
         $this->putJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}", ['mark' => 90])->assertForbidden();
         $this->deleteJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertForbidden();
 
-        // Trainee can view but cannot create, update, or delete
+        // Trainee cannot list, view, create, update, or delete quizzes
         Sanctum::actingAs($trainee);
-        $this->getJson("/api/training/{$training->id}/quizzes")->assertOk();
-        $this->getJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertOk();
+        $this->getJson("/api/training/{$training->id}/quizzes")->assertForbidden();
+        $this->getJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertForbidden();
         $this->postJson("/api/training/{$training->id}/quiz", ['academic_period_id' => $academicPeriod->id, 'mark' => 90])->assertForbidden();
         $this->putJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}", ['mark' => 90])->assertForbidden();
         $this->deleteJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertForbidden();

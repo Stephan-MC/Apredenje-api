@@ -25,7 +25,7 @@ class QuizPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->admin || $user->isA('trainer');
+        return $user->isAn('admin') || $user->isA('trainer');
     }
 
     /**
@@ -33,7 +33,7 @@ class QuizPolicy
      */
     public function view(User $user, Quiz $quiz): bool
     {
-        return $user->id === $quiz->training->trainer_id;
+        return $quiz->training !== null && $user->id === $quiz->training->trainer_id;
     }
 
     /**
