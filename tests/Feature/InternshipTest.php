@@ -58,12 +58,18 @@ describe('internship model, relationship, factory, and seeder', function () {
             ->and($fresh->duration)->toBe(120);
     });
 
-    test('deleting a user cascades and deletes their internships', function () {
+    test('soft-deleting a user preserves internships while force-deleting cascades and deletes them', function () {
         $user = User::factory()->create();
         $internship = Internship::factory()->for($user)->create();
 
         $user->delete();
 
+        $this->assertSoftDeleted($user);
+        $this->assertModelExists($internship);
+
+        $user->forceDelete();
+
+        $this->assertModelMissing($user);
         $this->assertModelMissing($internship);
     });
 

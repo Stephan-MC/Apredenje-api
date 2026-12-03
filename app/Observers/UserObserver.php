@@ -31,7 +31,7 @@ class UserObserver
      */
     public function deleted(User $user): void
     {
-        $this->cleanupAccess($user);
+        $user->tokens()->delete();
     }
 
     /**

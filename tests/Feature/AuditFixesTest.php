@@ -300,7 +300,8 @@ describe('payment deletion restriction', function () {
         $this->deleteJson("/api/trainee/{$traineeWithoutPayments->id}")->assertNoContent();
         $this->deleteJson("/api/training/{$trainingWithoutPayments->id}")->assertNoContent();
 
-        $this->assertModelMissing($traineeWithoutPayments);
+        $this->assertSoftDeleted($traineeWithoutPayments);
+        expect(Trainee::find($traineeWithoutPayments->id))->toBeNull();
         $this->assertModelMissing($trainingWithoutPayments);
     });
 });

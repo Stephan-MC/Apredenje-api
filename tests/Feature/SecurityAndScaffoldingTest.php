@@ -536,8 +536,20 @@ test('deleting a staff member preserves student registrations and linked payment
     $this->deleteJson("/api/staff/{$staff->id}")
         ->assertNoContent();
 
+    $this->assertSoftDeleted($staff);
+
     expect(Staff::find($staff->id))->toBeNull()
         ->and($student->fresh())->not->toBeNull()
+        ->and($student->fresh()->registrar_id)->toBe($staff->id)
+        ->and($payment->fresh())->not->toBeNull()
+        ->and($payment->fresh()->student_id)->toBe($student->id)
+        ->and($payment->fresh()->registrar_id)->toBe($staff->id);
+
+    $staff->forceDelete();
+
+    $this->assertModelMissing($staff);
+
+    expect($student->fresh())->not->toBeNull()
         ->and($student->fresh()->registrar_id)->toBeNull()
         ->and($payment->fresh())->not->toBeNull()
         ->and($payment->fresh()->student_id)->toBe($student->id)
