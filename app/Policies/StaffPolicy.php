@@ -32,7 +32,7 @@ class StaffPolicy
      */
     public function view(User $user, Staff $staff): bool
     {
-        return $user->isAn('admin');
+        return $user->isAn('admin') || $user->is($staff);
     }
 
     /**
@@ -48,7 +48,15 @@ class StaffPolicy
      */
     public function update(User $user, Staff $staff): bool
     {
-        return $user->isAn('admin');
+        if ($user->isAn('admin') && $staff->isNotAn('admin')) {
+            return true;
+        }
+
+        if ($user->is($staff)) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -56,7 +64,7 @@ class StaffPolicy
      */
     public function delete(User $user, Staff $staff): bool
     {
-        return $user->isAn('admin');
+        return false;
     }
 
     /**
@@ -64,7 +72,7 @@ class StaffPolicy
      */
     public function restore(User $user, Staff $staff): bool
     {
-        return $user->isAn('admin');
+        return false;
     }
 
     /**
@@ -72,6 +80,6 @@ class StaffPolicy
      */
     public function forceDelete(User $user, Staff $staff): bool
     {
-        return $user->isAn('admin');
+        return false;
     }
 }
