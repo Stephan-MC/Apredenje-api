@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 #[ObservedBy(TrainerObserver::class)]
 #[Table('users')]
@@ -29,5 +30,13 @@ class Trainer extends User
     public function batches(): HasMany
     {
         return $this->hasMany(Batch::class, 'trainer_id');
+    }
+
+    /**
+     * @return HasManyThrough<Student::class, Training::class, $this>
+     */
+    public function students(): HasManyThrough
+    {
+        $this->hasManyThrough(Student::class, Training::class, 'trainer_id', 'training_id');
     }
 }

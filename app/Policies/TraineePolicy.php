@@ -32,7 +32,15 @@ class TraineePolicy
      */
     public function view(User $user, Trainee $trainee): bool
     {
-        return $user->isAn('admin') || $user->isA('trainer') || $user->id === $trainee->id;
+        if ($user->isAn('admin') || $user->id === $trainee->id) return true;
+
+        if ($user->isA('trainer')) {
+            $trainee->enrolledTrainings()
+                ->where('trainings.trainer_id', $user->id)
+                ->exists();
+        }
+
+        return false;
     }
 
     /**

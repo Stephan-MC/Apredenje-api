@@ -41,6 +41,9 @@ class Trainee extends User
         return $this->hasMany(Student::class, 'trainee_id');
     }
 
+    /**
+     * @return BelongsToMany<Training::class, $this>
+     */
     public function enrolledTrainings(): BelongsToMany
     {
         return $this->belongsToMany(Training::class, 'students', 'trainee_id', 'training_id')
