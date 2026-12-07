@@ -20,7 +20,6 @@ class UpdatePaymentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'student_id' => ['sometimes', 'required', 'string', 'exists:students,id'],
             'amount' => ['sometimes', 'required', 'numeric', 'min:0'],
         ];
     }
