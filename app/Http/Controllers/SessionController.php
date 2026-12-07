@@ -7,12 +7,14 @@ use App\Http\Requests\UpdateSessionRequest;
 use App\Http\Resources\SessionResource;
 use App\Models\Session;
 use App\Models\User;
+use App\Rules\TrainerExists;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class SessionController extends Controller
 {
@@ -23,8 +25,26 @@ class SessionController extends Controller
     {
         Gate::authorize('viewAny', Session::class);
 
+        if (in_array($request->input('mine'), ['true', 'false'], true)) {
+            $request->merge(['mine' => $request->boolean('mine')]);
+        }
+
+        $request->validate([
+            'mine' => ['sometimes', 'nullable', 'boolean'],
+            'training_id' => ['sometimes', 'nullable', 'ulid', 'exists:trainings,id'],
+            'academic_period_id' => ['sometimes', 'nullable', 'ulid', 'exists:academic_periods,id'],
+            'trainer_id' => ['sometimes', 'nullable', 'ulid', new TrainerExists],
+            'batch_type_id' => ['sometimes', 'nullable', 'ulid', 'exists:batch_types,id'],
+            'from' => ['sometimes', 'nullable', 'date'],
+            'to' => ['sometimes', 'nullable', 'date', Rule::when($request->filled('from'), ['after_or_equal:from'])],
+        ]);
+
+        $shouldFilterMine = $request->input('mine') === null
+            ? $request->has('mine')
+            : $request->boolean('mine');
+
         $sessions = Session::query()
-            ->when($request->has('mine') ? $request->user() : null, fn (Builder $query, User $user) => $query->forUser($user))
+            ->when($shouldFilterMine ? $request->user() : null, fn (Builder $query, User $user) => $query->forUser($user))
             ->when($request->input('training_id'), fn (Builder $query, string $trainingId) => $query->where('training_id', $trainingId))
             ->when($request->input('academic_period_id'), fn (Builder $query, string $academicPeriodId) => $query->where('academic_period_id', $academicPeriodId))
             ->when($request->input('trainer_id'), fn (Builder $query, string $trainerId) => $query->forTrainer($trainerId))

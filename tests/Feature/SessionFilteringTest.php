@@ -18,7 +18,7 @@ beforeEach(function (): void {
 });
 
 describe('session index filtering', function () {
-    test('returns all sessions ordered chronologically when no filters are provided', function () {
+    test('returns all sessions ordered chronologically when no filters or mine=false/0 are provided', function () {
         $user = User::factory()->create();
 
         $late = Session::factory()->create(['time' => '2026-10-20 14:00:00']);
@@ -27,13 +27,15 @@ describe('session index filtering', function () {
 
         Sanctum::actingAs($user);
 
-        $response = $this->getJson('/api/sessions')->assertOk();
+        foreach (['/api/sessions', '/api/sessions?mine=false', '/api/sessions?mine=0'] as $url) {
+            $response = $this->getJson($url)->assertOk();
 
-        expect($response->json('data.*.id'))->toBe([
-            $early->id,
-            $middle->id,
-            $late->id,
-        ]);
+            expect($response->json('data.*.id'))->toBe([
+                $early->id,
+                $middle->id,
+                $late->id,
+            ]);
+        }
     });
 
     test('mine filter returns only sessions matching trainee training and academic period enrollments', function () {
@@ -204,5 +206,40 @@ describe('session index filtering', function () {
         $this->getJson("/api/sessions?mine=true&academic_period_id={$period2->id}")
             ->assertOk()
             ->assertJsonPath('data.*.id', [$period2Session->id]);
+    });
+
+    test('validates session index query parameters', function () {
+        $user = User::factory()->create();
+        $trainee = Trainee::factory()->create();
+        $nonExistentUlid = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/sessions?mine=invalid')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['mine']);
+
+        $this->getJson('/api/sessions?training_id=not-a-ulid&academic_period_id=not-a-ulid&batch_type_id=not-a-ulid&trainer_id=not-a-ulid')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['training_id', 'academic_period_id', 'batch_type_id', 'trainer_id']);
+
+        $this->getJson("/api/sessions?training_id={$nonExistentUlid}&academic_period_id={$nonExistentUlid}&batch_type_id={$nonExistentUlid}&trainer_id={$nonExistentUlid}")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['training_id', 'academic_period_id', 'batch_type_id', 'trainer_id']);
+
+        $this->getJson("/api/sessions?trainer_id={$trainee->id}")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['trainer_id']);
+
+        $this->getJson('/api/sessions?from=not-a-date&to=not-a-date')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['from', 'to']);
+
+        $this->getJson('/api/sessions?from=2026-10-20&to=2026-10-10')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['to']);
+
+        $this->getJson('/api/sessions?to=2026-10-10')
+            ->assertOk();
     });
 });
