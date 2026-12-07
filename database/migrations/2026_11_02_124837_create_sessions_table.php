@@ -16,7 +16,7 @@ return new class extends Migration
         Schema::create('training_sessions', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->foreignIdFor(Training::class)->constrained()->cascadeOnDelete();
-            $table->foreignIdFor(AcademicPeriod::class)->constrained()->cascadeOnDelete();
+            $table->foreignIdFor(AcademicPeriod::class)->constrained()->restrictOnDelete();
             $table->dateTime('time');
             $table->unsignedInteger('duration');
             $table->datetimes();
