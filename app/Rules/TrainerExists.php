@@ -16,7 +16,7 @@ class TrainerExists implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        if (! is_string($value) || ! Trainer::query()->whereKey($value)->exists()) {
+        if (! is_string($value) || ! Trainer::query()->withTrashed()->whereKey($value)->exists()) {
             $fail('The selected :attribute must be a valid trainer.');
         }
     }
