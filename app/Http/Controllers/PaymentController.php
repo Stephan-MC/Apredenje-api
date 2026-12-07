@@ -6,6 +6,7 @@ use App\Http\Requests\StorePaymentRequest;
 use App\Http\Requests\UpdatePaymentRequest;
 use App\Http\Resources\PaymentResource;
 use App\Models\Payment;
+use App\Models\Student;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -25,15 +26,21 @@ class PaymentController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(StorePaymentRequest $request): PaymentResource
+    public function store(StorePaymentRequest $request)
     {
         $attributes = $request->safe()->merge([
             'registrar_id' => $request->user()?->id
         ]);
 
+        $student = Student::with('training', 'payments')->find($attributes->str('stundent_id'));
+
+        if (Student::find($attributes->str('student_id'))->payments->sum('amount') >=  $student->training->fee) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'The current student has completed all payments', 'payments' => $student->payments]);
+        }
+
         $payment = Payment::create($attributes->toArray());
 
-        return new PaymentResource($payment);
+        return $payment->toResource();
     }
 
     /**
