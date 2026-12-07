@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Payment;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 class PaymentPolicy
 {
@@ -13,6 +14,10 @@ class PaymentPolicy
     public function before(User $user, string $ability): ?bool
     {
         if ($user->isA('super-admin')) {
+            if ($ability === 'delete') {
+                return false;
+            }
+
             return true;
         }
 
@@ -50,17 +55,17 @@ class PaymentPolicy
     /**
      * Determine whether the user can update the model.
      */
-    public function update(User $user, Payment $payment): bool
+    public function update(User $user, Payment $payment): bool|Response
     {
-        return $user->isAn('admin');
+        return Response::deny("Only a super admin is authorized to update payments");
     }
 
     /**
      * Determine whether the user can delete the model.
      */
-    public function delete(User $user, Payment $payment): bool
+    public function delete(User $user, Payment $payment): bool|Response
     {
-        return $user->isAn('admin');
+        return Response::deny("Only a super admin is authorized to update payments");
     }
 
     /**
