@@ -1,0 +1,27 @@
+{
+	frankenphp
+}
+
+*.apredenje.localhost, apredenje.localhost {
+	tls internal
+
+	@frontend host apredenje.localhost
+	handle @frontend {
+		reverse_proxy localhost:4200
+	}
+
+	@api host api.apredenje.localhost
+	handle @api {
+		root * public/
+
+		encode zstd br gzip
+
+		php_server {
+			resolve_root_symlink
+		}
+	}
+
+	handle {
+		respond "Not Found" 404
+	}
+}
