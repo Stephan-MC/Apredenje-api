@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Quiz;
+use App\Models\Student;
 use App\Models\Training;
 use App\Models\User;
 
@@ -33,7 +34,18 @@ class QuizPolicy
      */
     public function view(User $user, Quiz $quiz): bool
     {
-        return $quiz->training !== null && $user->id === $quiz->training->trainer_id;
+        if ($quiz->training !== null && $user->id === $quiz->training->trainer_id) {
+            return true;
+        }
+
+        if ($user->isA('trainee')) {
+            return Student::query()
+                ->where('trainee_id', $user->id)
+                ->where('training_id', $quiz->training_id)
+                ->where('academic_period_id', $quiz->academic_period_id)->exists();
+        }
+
+        return false;
     }
 
     /**
