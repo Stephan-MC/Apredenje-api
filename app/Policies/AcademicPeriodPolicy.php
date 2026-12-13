@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\AcademicPeriod;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 class AcademicPeriodPolicy
 {
@@ -54,9 +55,19 @@ class AcademicPeriodPolicy
     /**
      * Determine whether the user can delete the model.
      */
-    public function delete(User $user, AcademicPeriod $academicPeriod): bool
+    public function delete(User $user, AcademicPeriod $academicPeriod): bool|Response
     {
-        return $user->isAn('admin');
+
+        if ($user->isAn('admin', 'super-admin')) {
+            if ($academicPeriod->students()->exists() || $academicPeriod->quizzes()->exists() || $academicPeriod->sessions()->exists()) {
+                return Response::deny('Cannot not delete A period with students, quizzes or training sessions');
+            }
+
+            return true;
+        }
+
+        return false;
+
     }
 
     /**

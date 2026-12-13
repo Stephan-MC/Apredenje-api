@@ -60,11 +60,8 @@ class AcademicPeriodController extends Controller
     {
         Gate::authorize('delete', $academicPeriod);
 
-        $academicPeriod->students()
-            ->withExists('payments')
-            ->each(fn (Student $student) => Gate::authorize('delete', $student));
 
-        $academicPeriod->delete();
+
 
         return response()->noContent();
     }
