@@ -13,6 +13,9 @@ class StaffPolicy
     public function before(User $user, string $ability): ?bool
     {
         if ($user->isA('super-admin')) {
+            if ($ability === 'delete') {
+                return null;
+            }
             return true;
         }
 
@@ -64,6 +67,10 @@ class StaffPolicy
      */
     public function delete(User $user, Staff $staff): bool
     {
+        if ($staff->isA('super-admin') && $user->is($staff)) {
+            return false;
+        }
+
         if ($user->isAn('admin')) {
             return true;
         }
