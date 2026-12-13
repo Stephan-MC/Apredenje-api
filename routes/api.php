@@ -13,7 +13,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [Controllers\AuthController::class, 'logout'])->name('logout');
 
     Route::get('/user', function (Request $request) {
-        return $request->user()->toResource();
+        return $request->user()->makeVisible('email')->toResource();
     });
 
     Route::apiResources([

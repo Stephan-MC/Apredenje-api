@@ -19,7 +19,7 @@ use Laravel\Sanctum\HasApiTokens;
 use Silber\Bouncer\Database\HasRolesAndAbilities;
 
 #[Fillable(['first_name', 'last_name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'email'])]
 #[ObservedBy(UserObserver::class)]
 #[Table('users')]
 class User extends Authenticatable
