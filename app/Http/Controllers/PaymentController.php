@@ -33,9 +33,15 @@ class PaymentController extends Controller
         ]);
 
         $student = Student::with('training', 'payments')->find($attributes->str('student_id'));
+        $paid = $student->payments->sum('amount');
+        $fee = $student->training->fee;
 
-        if (Student::find($attributes->str('student_id'))->payments->sum('amount') >=  $student->training->fee) {
+        if ($paid >=  $fee) {
             throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'The current student has completed all payments', 'payments' => $student->payments]);
+        }
+
+        if ($paid + $request->integer('amount') > $fee) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['amount' => "The current student is required to pay only ".$fee - $paid." to complete his fees"]);
         }
 
         $payment = Payment::create($attributes->toArray());
