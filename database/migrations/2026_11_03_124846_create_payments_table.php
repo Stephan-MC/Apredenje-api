@@ -24,6 +24,7 @@ return new class extends Migration
                 ->constrained('users')
                 ->nullOnDelete();
             $table->decimal('amount', 12, 2)->comment('The amount paid for a given payment');
+            $table->softDeletes();
             $table->datetimes();
         });
     }
