@@ -64,6 +64,10 @@ class StaffPolicy
      */
     public function delete(User $user, Staff $staff): bool
     {
+        if ($user->isAn('admin')) {
+            return true;
+        }
+
         return false;
     }
 
