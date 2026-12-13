@@ -14,10 +14,6 @@ class PaymentPolicy
     public function before(User $user, string $ability): ?bool
     {
         if ($user->isA('super-admin')) {
-            if ($ability === 'delete') {
-                return false;
-            }
-
             return true;
         }
 
@@ -57,6 +53,10 @@ class PaymentPolicy
      */
     public function update(User $user, Payment $payment): bool|Response
     {
+        if ($user->isAn('admin')) {
+            return true;
+        }
+
         return Response::deny("Only a super admin is authorized to update payments");
     }
 
@@ -65,22 +65,26 @@ class PaymentPolicy
      */
     public function delete(User $user, Payment $payment): bool|Response
     {
+        if ($user->isAn('admin')) {
+            return true;
+        }
+
         return Response::deny("Only a super admin is authorized to update payments");
     }
 
     /**
      * Determine whether the user can restore the model.
      */
-    public function restore(User $user, Payment $payment): bool
+    public function restore(User $user, Payment $payment): bool|Response
     {
-        return $user->isAn('admin');
+        return Response::deny('Only a super admin is authorized to restore payments');
     }
 
     /**
      * Determine whether the user can permanently delete the model.
      */
-    public function forceDelete(User $user, Payment $payment): bool
+    public function forceDelete(User $user, Payment $payment): bool|Response
     {
-        return $user->isAn('admin');
+        return Response::deny('Only a super admin is authorized to restore payments');
     }
 }
