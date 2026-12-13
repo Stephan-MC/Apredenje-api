@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Trainer;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 class TrainerPolicy
 {
@@ -56,7 +57,15 @@ class TrainerPolicy
      */
     public function delete(User $user, Trainer $trainer): bool
     {
-        return $user->isAn('admin');
+        if ($user->isAn('admin','super-admin')) {
+            if ($trainer->trainings()->exists() || $trainer->batches()->exists()) {
+                Response::deny('This trainer cannot be deactivated. Remove his assigned trainings or Batches');
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     /**
