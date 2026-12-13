@@ -37,6 +37,6 @@ class Trainer extends User
      */
     public function students(): HasManyThrough
     {
-        $this->hasManyThrough(Student::class, Training::class, 'trainer_id', 'training_id');
+        return $this->hasManyThrough(Student::class, Training::class, 'trainer_id', 'training_id');
     }
 }
