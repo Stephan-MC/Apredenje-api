@@ -38,6 +38,7 @@ class QuizPolicy
             return true;
         }
 
+
         if ($user->isA('trainee')) {
             return Student::query()
                 ->where('trainee_id', $user->id)
