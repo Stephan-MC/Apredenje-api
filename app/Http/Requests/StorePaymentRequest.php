@@ -20,7 +20,7 @@ class StorePaymentRequest extends FormRequest
     {
         return [
             'student_id' => ['required', 'string', 'exists:students,id'],
-            'amount' => ['required', 'numeric', 'min:0'],
+            'amount' => ['required', 'numeric', 'gt:0'],
         ];
     }
 }
