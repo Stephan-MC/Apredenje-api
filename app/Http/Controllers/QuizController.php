@@ -18,6 +18,7 @@ class QuizController extends Controller
      */
     public function index(Training $training): AnonymousResourceCollection
     {
+        // TODO: Make sure the trainer sees only quizzes that concerns him
         Gate::authorize('viewAny', Quiz::class);
 
         return QuizResource::collection($training->quizzes()->paginate());
