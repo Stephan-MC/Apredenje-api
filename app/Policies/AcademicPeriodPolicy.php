@@ -14,6 +14,10 @@ class AcademicPeriodPolicy
     public function before(User $user, string $ability): ?bool
     {
         if ($user->isA('super-admin')) {
+            if ($ability === 'delete') {
+                return null;
+            }
+
             return true;
         }
 
