@@ -10,6 +10,10 @@ class AdminPolicy
     public function before(User $user, string $ability): ?bool
     {
         if ($user->isA('super-admin')) {
+            if ($ability == 'delete') {
+                return null;
+            }
+
             return true;
         }
 
@@ -53,6 +57,14 @@ class AdminPolicy
      */
     public function delete(User $user, Admin $admin): bool
     {
+        if ($user->isA('super-admin')) {
+            return true;
+        }
+
+        if ($user->is($admin)) {
+            return false;
+        }
+
         return false;
     }
 
