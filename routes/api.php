@@ -31,4 +31,5 @@ Route::middleware('auth:sanctum')->group(function () {
     ]);
 
     Route::apiResource('training.quiz', Controllers\QuizController::class)->scoped();
+    Route::apiResource('training.trainee', Controllers\TrainingTraineeController::class)->scoped();
 });

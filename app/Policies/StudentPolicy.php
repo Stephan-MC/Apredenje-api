@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Student;
+use App\Models\Training;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
@@ -20,9 +21,17 @@ class StudentPolicy
     /**
      * Determine whether the user can view any models.
      */
-    public function viewAny(User $user): bool
+    public function viewAny(User $user, ?Training $training = null): bool
     {
-        return $user->isAn('admin') || $user->isA('trainer');
+        if ($user->isAn('admin')) {
+            return true;
+        }
+
+        if ($user->isA('trainer')) {
+            return $training === null || $training->trainer_id === $user->id;
+        }
+
+        return false;
     }
 
     /**
@@ -47,6 +56,14 @@ class StudentPolicy
      * Determine whether the user can update the model.
      */
     public function update(User $user, Student $student): bool
+    {
+        return $user->isAn('admin');
+    }
+
+    /**
+     * Determine whether the user can delete models in general.
+     */
+    public function deleteAny(User $user): bool
     {
         return $user->isAn('admin');
     }
