@@ -28,7 +28,7 @@ class UpdateTrainingRequest extends FormRequest
         return [
             'title' => ['sometimes', 'required', 'string', 'max:255'],
             'code' => ['sometimes', 'required', 'string', 'max:50', Rule::unique('trainings', 'code')->ignore($trainingId)],
-            'trainer_id' => ['sometimes', 'nullable', 'string', new TrainerExists, Rule::prohibitedIf(fn () => $this->user()->is($training->loadMissing('trainer')->trainer))],
+            'trainer_id' => ['sometimes', 'nullable', 'string', new TrainerExists],
             'fee' => ['sometimes', 'required', 'numeric', 'min:0'],
         ];
     }
