@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Trainee;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 class TraineePolicy
 {
@@ -30,12 +31,12 @@ class TraineePolicy
     /**
      * Determine whether the user can view the model.
      */
-    public function view(User $user, Trainee $trainee): bool
+    public function view(User $user, Trainee $trainee): bool|Response
     {
         if ($user->isAn('admin') || $user->id === $trainee->id) return true;
 
         if ($user->isA('trainer')) {
-            $trainee->enrolledTrainings()
+            return $trainee->enrolledTrainings()
                 ->where('trainings.trainer_id', $user->id)
                 ->exists();
         }
