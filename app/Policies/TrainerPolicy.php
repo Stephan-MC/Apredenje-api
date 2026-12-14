@@ -55,11 +55,11 @@ class TrainerPolicy
     /**
      * Determine whether the user can delete the model.
      */
-    public function delete(User $user, Trainer $trainer): bool
+    public function delete(User $user, Trainer $trainer): bool|Response
     {
         if ($user->isAn('admin','super-admin')) {
             if ($trainer->trainings()->exists() || $trainer->batches()->exists()) {
-                Response::deny('This trainer cannot be deactivated. Remove his assigned trainings or Batches');
+                return Response::deny('This trainer cannot be deactivated. Remove his assigned trainings or Batches');
             }
 
             return true;
