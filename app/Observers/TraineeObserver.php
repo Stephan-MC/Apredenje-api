@@ -29,11 +29,7 @@ class TraineeObserver
      */
     public function deleting(Trainee $trainee): void
     {
-        if (Payment::query()->whereHas('student', fn ($query) => $query->where('trainee_id', $trainee->id))->exists()) {
-            Response::deny('Cannot delete a trainee that already has payments.')
-                ->withStatus(409)
-                ->authorize();
-        }
+        //
     }
 
     /**
