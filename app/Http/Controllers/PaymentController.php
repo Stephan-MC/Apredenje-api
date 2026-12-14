@@ -40,7 +40,7 @@ class PaymentController extends Controller
             throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'The current student has completed all payments', 'payments' => $student->payments]);
         }
 
-        if ($paid + $request->integer('amount') > $fee) {
+        if ($paid + $request->float('amount') > $fee) {
             throw \Illuminate\Validation\ValidationException::withMessages(['amount' => "The current student is required to pay only ".$fee - $paid." to complete his fees"]);
         }
 
