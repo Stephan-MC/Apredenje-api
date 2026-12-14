@@ -26,8 +26,8 @@ return new class extends Migration
                 ->nullable()
                 ->constrained('users')
                 ->nullOnDelete();
-            $table->decimal('fee', 12, 2)->nullable();
-            $table->string('fee_reason')->nullable();
+            $table->decimal('fee', 12, 2)->nullable()->comment('A custom fee to be paid by a student in case he has a scholarship and may need some deduction or increase');
+            $table->string('fee_reason')->nullable()->comment('Reason for the deduction/increment of student fee');
             $table->datetimes();
 
             $table->unique(['trainee_id', 'training_id', 'academic_period_id']);
