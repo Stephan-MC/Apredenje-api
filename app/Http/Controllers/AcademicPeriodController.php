@@ -60,9 +60,6 @@ class AcademicPeriodController extends Controller
     {
         Gate::authorize('delete', $academicPeriod);
 
-
-
-
-        return response()->noContent();
+        $academicPeriod->delete();
     }
 }
