@@ -53,10 +53,6 @@ class PaymentPolicy
      */
     public function update(User $user, Payment $payment): bool|Response
     {
-        if ($user->isAn('admin')) {
-            return true;
-        }
-
         return Response::deny('Only a super admin is authorized to update payments');
     }
 
@@ -65,10 +61,6 @@ class PaymentPolicy
      */
     public function delete(User $user, Payment $payment): bool|Response
     {
-        if ($user->isAn('admin')) {
-            return true;
-        }
-
         return Response::deny('Only a super admin is authorized to update payments');
     }
 
