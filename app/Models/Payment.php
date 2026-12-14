@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable(['student_id', 'registrar_id', 'amount'])]
 class Payment extends Model
 {
+    protected $with = ['student.trainee'];
+
     /** @use HasFactory<PaymentFactory> */
     use HasFactory, HasUlids, SoftDeletes;
 
