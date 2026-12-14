@@ -5,9 +5,9 @@ use App\Models\Admin;
 use App\Models\Batch;
 use App\Models\BatchType;
 use App\Models\Payment;
+use App\Models\Registration;
 use App\Models\Session;
 use App\Models\Staff;
-use App\Models\Student;
 use App\Models\Trainee;
 use App\Models\Trainer;
 use App\Models\Training;
@@ -166,12 +166,12 @@ describe('batch trainer_id validation', function () {
 describe('payment resource and update request', function () {
     test('payment responses omit training_id, include amount, and update succeeds without training_id', function () {
         $admin = Admin::factory()->create();
-        $student = Student::factory()->create(['fee' => 300]);
+        $registration = Registration::factory()->create(['fee' => 300]);
 
         Sanctum::actingAs($admin);
 
         $storeRes = $this->postJson('/api/payment', [
-            'student_id' => $student->id,
+            'registration_id' => $registration->id,
             'amount' => 300,
         ]);
 
@@ -179,7 +179,7 @@ describe('payment resource and update request', function () {
             ->assertJsonStructure([
                 'data' => [
                     'id',
-                    'student_id',
+                    'registration_id',
                     'registrar_id',
                     'amount',
                     'created_at',
@@ -187,7 +187,7 @@ describe('payment resource and update request', function () {
                 ],
             ])
             ->assertJsonMissingPath('data.training_id')
-            ->assertJsonPath('data.student_id', $student->id)
+            ->assertJsonPath('data.registration_id', $registration->id)
             ->assertJsonPath('data.amount', 300);
 
         $paymentId = $storeRes->json('data.id');
@@ -207,27 +207,27 @@ describe('payment resource and update request', function () {
         $withTraining = (new PaymentResource($payment))->toResponse(request())->getData(true)['data'];
 
         expect($withTraining)->not->toHaveKey('training_id')
-            ->and($withTraining['training']['id'])->toBe($student->training_id);
+            ->and($withTraining['training']['id'])->toBe($registration->training_id);
     });
 });
 
 describe('payment deletion restriction', function () {
-    test('throws AuthorizationException with 409 when deleting student, trainee, or training directly with payments and enforces restrictOnDelete at database level', function () {
+    test('throws AuthorizationException with 409 when deleting registration, trainee, or training directly with payments and enforces restrictOnDelete at database level', function () {
         $payment = Payment::factory()->create();
-        $student = $payment->student;
-        $trainee = $student->trainee;
-        $training = $student->training;
+        $registration = $payment->registration;
+        $trainee = $registration->trainee;
+        $training = $registration->training;
 
-        $studentException = null;
+        $registrationException = null;
         try {
-            $student->delete();
+            $registration->delete();
         } catch (AuthorizationException $e) {
-            $studentException = $e;
+            $registrationException = $e;
         }
 
-        expect($studentException)->toBeInstanceOf(AuthorizationException::class)
-            ->and($studentException->getMessage())->toBe('Cannot delete a student who has payments')
-            ->and($studentException->status())->toBe(409);
+        expect($registrationException)->toBeInstanceOf(AuthorizationException::class)
+            ->and($registrationException->getMessage())->toBe('Cannot delete a registration that has payments')
+            ->and($registrationException->status())->toBe(409);
 
         $traineeException = null;
         try {
@@ -251,10 +251,10 @@ describe('payment deletion restriction', function () {
             ->and($trainingException->getMessage())->toBe('Cannot delete a training that already has payments.')
             ->and($trainingException->status())->toBe(409);
 
-        expect(fn () => DB::table('students')->where('id', $student->id)->delete())
+        expect(fn () => DB::table('registrations')->where('id', $registration->id)->delete())
             ->toThrow(QueryException::class);
 
-        $this->assertModelExists($student);
+        $this->assertModelExists($registration);
         $this->assertModelExists($trainee);
         $this->assertModelExists($training);
         $this->assertModelExists($payment);
@@ -263,37 +263,37 @@ describe('payment deletion restriction', function () {
     test('returns 409 conflict and preserves payments when deleting a trainee or training with recorded payments', function () {
         $admin = Admin::factory()->create();
         $payment = Payment::factory()->create();
-        $student = $payment->student;
-        $trainee = $student->trainee;
-        $training = $student->training;
+        $registration = $payment->registration;
+        $trainee = $registration->trainee;
+        $training = $registration->training;
 
         Sanctum::actingAs($admin);
 
         $this->deleteJson("/api/trainee/{$trainee->id}")
             ->assertConflict()
-            ->assertJsonPath('message', 'Cannot delete a student who has payments');
+            ->assertJsonPath('message', 'Cannot delete a registration that has payments');
 
         $this->deleteJson("/api/training/{$training->id}")
             ->assertConflict()
-            ->assertJsonPath('message', 'Cannot delete a student who has payments');
+            ->assertJsonPath('message', 'Cannot delete a registration that has payments');
 
         $this->assertModelExists($trainee);
         $this->assertModelExists($training);
-        $this->assertModelExists($student);
+        $this->assertModelExists($registration);
         $this->assertModelExists($payment);
     });
 
-    test('allows deleting student, trainee, and training when no payments exist', function () {
+    test('allows deleting registration, trainee, and training when no payments exist', function () {
         $admin = Admin::factory()->create();
-        $student = Student::factory()->create();
+        $registration = Registration::factory()->create();
         $traineeWithoutPayments = Trainee::factory()->create();
         $trainingWithoutPayments = Training::factory()->create();
 
-        Student::factory()->for($traineeWithoutPayments, 'trainee')->create();
-        Student::factory()->for($trainingWithoutPayments, 'training')->create();
+        Registration::factory()->for($traineeWithoutPayments, 'trainee')->create();
+        Registration::factory()->for($trainingWithoutPayments, 'training')->create();
 
-        $student->delete();
-        $this->assertModelMissing($student);
+        $registration->delete();
+        $this->assertModelMissing($registration);
 
         Sanctum::actingAs($admin);
 

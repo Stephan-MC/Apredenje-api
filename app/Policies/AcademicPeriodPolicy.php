@@ -63,8 +63,8 @@ class AcademicPeriodPolicy
     {
 
         if ($user->isAn('admin', 'super-admin')) {
-            if ($academicPeriod->students()->exists() || $academicPeriod->quizzes()->exists() || $academicPeriod->sessions()->exists()) {
-                return Response::deny('Cannot not delete A period with students, quizzes or training sessions');
+            if ($academicPeriod->registrations()->exists() || $academicPeriod->quizzes()->exists() || $academicPeriod->sessions()->exists()) {
+                return Response::deny('Cannot delete a period with registrations, quizzes or training sessions');
             }
 
             return true;

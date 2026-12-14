@@ -23,6 +23,6 @@ class Admin extends Staff
 
     public function registrations(): HasMany
     {
-        return $this->hasMany(Student::class, 'registrar_id');
+        return $this->hasMany(Registration::class, 'registrar_id');
     }
 }

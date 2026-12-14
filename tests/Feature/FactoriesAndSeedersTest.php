@@ -7,10 +7,10 @@ use App\Models\BatchType;
 use App\Models\Internship;
 use App\Models\Payment;
 use App\Models\Quiz;
+use App\Models\Registration;
 use App\Models\Result;
 use App\Models\Session;
 use App\Models\Staff;
-use App\Models\Student;
 use App\Models\Trainee;
 use App\Models\Trainer;
 use App\Models\Training;
@@ -23,10 +23,10 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\InternshipSeeder;
 use Database\Seeders\PaymentSeeder;
 use Database\Seeders\QuizSeeder;
+use Database\Seeders\RegistrationSeeder;
 use Database\Seeders\ResultSeeder;
 use Database\Seeders\SessionSeeder;
 use Database\Seeders\StaffSeeder;
-use Database\Seeders\StudentSeeder;
 use Database\Seeders\TraineeSeeder;
 use Database\Seeders\TrainerSeeder;
 use Database\Seeders\TrainingSeeder;
@@ -53,8 +53,8 @@ describe('model factories', function () {
         $session = Session::factory()->create();
         $batch = Batch::factory()->create();
         $quiz = Quiz::factory()->create();
-        $student = Student::factory()->create();
-        $studentWithoutRegistrar = Student::factory()->withoutRegistrar()->create();
+        $registration = Registration::factory()->create();
+        $registrationWithoutRegistrar = Registration::factory()->withoutRegistrar()->create();
         $result = Result::factory()->create();
         $payment = Payment::factory()->create();
         $paymentWithoutRegistrar = Payment::factory()->withoutRegistrar()->create();
@@ -74,8 +74,8 @@ describe('model factories', function () {
             $session,
             $batch,
             $quiz,
-            $student,
-            $studentWithoutRegistrar,
+            $registration,
+            $registrationWithoutRegistrar,
             $result,
             $payment,
             $paymentWithoutRegistrar,
@@ -101,14 +101,14 @@ describe('model factories', function () {
             ->and($batch->trainer)->toBeInstanceOf(Trainer::class)
             ->and($quiz->training)->toBeInstanceOf(Training::class)
             ->and($quiz->academicPeriod)->toBeInstanceOf(AcademicPeriod::class)
-            ->and($student->trainee)->toBeInstanceOf(Trainee::class)
-            ->and($student->training)->toBeInstanceOf(Training::class)
-            ->and($student->academicPeriod)->toBeInstanceOf(AcademicPeriod::class)
-            ->and($student->registrar)->toBeInstanceOf(User::class)
-            ->and($studentWithoutRegistrar->registrar_id)->toBeNull()
-            ->and($result->student)->toBeInstanceOf(Student::class)
+            ->and($registration->trainee)->toBeInstanceOf(Trainee::class)
+            ->and($registration->training)->toBeInstanceOf(Training::class)
+            ->and($registration->academicPeriod)->toBeInstanceOf(AcademicPeriod::class)
+            ->and($registration->registrar)->toBeInstanceOf(User::class)
+            ->and($registrationWithoutRegistrar->registrar_id)->toBeNull()
+            ->and($result->registration)->toBeInstanceOf(Registration::class)
             ->and($result->quiz)->toBeInstanceOf(Quiz::class)
-            ->and($payment->student)->toBeInstanceOf(Student::class)
+            ->and($payment->registration)->toBeInstanceOf(Registration::class)
             ->and($payment->registrar)->toBeInstanceOf(User::class)
             ->and($payment->amount)->not->toBeNull()
             ->and($paymentWithoutRegistrar->registrar_id)->toBeNull();
@@ -132,7 +132,7 @@ describe('individual seeders', function () {
         'SessionSeeder' => [SessionSeeder::class, Session::class],
         'BatchSeeder' => [BatchSeeder::class, Batch::class],
         'QuizSeeder' => [QuizSeeder::class, Quiz::class],
-        'StudentSeeder' => [StudentSeeder::class, Student::class],
+        'RegistrationSeeder' => [RegistrationSeeder::class, Registration::class],
         'ResultSeeder' => [ResultSeeder::class, Result::class],
         'PaymentSeeder' => [PaymentSeeder::class, Payment::class],
         'InternshipSeeder' => [InternshipSeeder::class, Internship::class],
@@ -154,7 +154,7 @@ describe('database seeder', function () {
             ->and(Session::query()->count())->toBe(10)
             ->and(Batch::query()->count())->toBe(10)
             ->and(Quiz::query()->count())->toBe(10)
-            ->and(Student::query()->count())->toBe(20)
+            ->and(Registration::query()->count())->toBe(20)
             ->and(Result::query()->count())->toBe(40)
             ->and(Payment::query()->count())->toBe(20)
             ->and(Internship::query()->count())->toBe(User::query()->count());
@@ -180,8 +180,8 @@ describe('database seeder', function () {
             expect($quiz->academic_period_id)->toBeIn($academicPeriodIds);
         });
 
-        Student::query()->get()->each(function (Student $student) use ($academicPeriodIds): void {
-            expect($student->academic_period_id)->toBeIn($academicPeriodIds);
+        Registration::query()->get()->each(function (Registration $registration) use ($academicPeriodIds): void {
+            expect($registration->academic_period_id)->toBeIn($academicPeriodIds);
         });
 
         $trainerIds = Trainer::query()->pluck('id')->all();

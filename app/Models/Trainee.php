@@ -24,30 +24,30 @@ class Trainee extends User
     }
 
     /**
-     * @return HasManyThrough<Result::class, Student::class, $this>
+     * @return HasManyThrough<Result, Registration, $this>
      */
     public function results(): HasManyThrough
     {
-        return $this->hasManyThrough(Result::class, Student::class);
+        return $this->hasManyThrough(Result::class, Registration::class);
     }
 
     /**
-     * Get the student enrollments for the trainee.
+     * Get the registrations for the trainee.
      *
-     * @return HasMany<Student, $this>
+     * @return HasMany<Registration, $this>
      */
-    public function students(): HasMany
+    public function registrations(): HasMany
     {
-        return $this->hasMany(Student::class, 'trainee_id');
+        return $this->hasMany(Registration::class, 'trainee_id');
     }
 
     /**
-     * @return BelongsToMany<Training::class, $this>
+     * @return BelongsToMany<Training, $this, Registration>
      */
     public function enrolledTrainings(): BelongsToMany
     {
-        return $this->belongsToMany(Training::class, 'students', 'trainee_id', 'training_id')
+        return $this->belongsToMany(Training::class, 'registrations', 'trainee_id', 'training_id')
             ->withPivot(['academic_period_id', 'fee', 'fee_reason', 'registrar_id'])
-            ->using(Student::class);
+            ->using(Registration::class);
     }
 }

@@ -36,7 +36,7 @@ class PaymentReceivedNotification extends Notification implements ShouldQueue, S
     public function toMail(object $notifiable): MailMessage
     {
         $trainingTitle = $this->payment->training?->title ?? 'Training';
-        $fee = $this->payment->amount ?? $this->payment->student?->fee ?? $this->payment->training?->fee;
+        $fee = $this->payment->amount ?? $this->payment->registration?->fee ?? $this->payment->training?->fee;
 
         $mail = (new MailMessage)
             ->subject("Payment Receipt - {$trainingTitle}")
@@ -59,7 +59,7 @@ class PaymentReceivedNotification extends Notification implements ShouldQueue, S
     {
         return [
             'payment_id' => $this->payment->id,
-            'student_id' => $this->payment->student_id,
+            'registration_id' => $this->payment->registration_id,
             'training_id' => $this->payment->training?->id,
         ];
     }

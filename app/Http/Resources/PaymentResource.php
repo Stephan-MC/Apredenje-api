@@ -23,11 +23,11 @@ class PaymentResource extends JsonResource
     {
         return [
             'id' => $this->resource->id,
-            'student_id' => $this->resource->student_id,
+            'registration_id' => $this->resource->registration_id,
             'registrar_id' => $this->resource->registrar_id,
             'amount' => $this->resource->amount,
             'training' => new TrainingResource($this->whenLoaded('training')),
-            'student' => StudentResource::make($this->whenLoaded('student')),
+            'registration' => RegistrationResource::make($this->whenLoaded('registration')),
             'created_at' => $this->resource->created_at,
             'updated_at' => $this->resource->updated_at,
         ];

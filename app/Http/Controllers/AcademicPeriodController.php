@@ -6,7 +6,6 @@ use App\Http\Requests\StoreAcademicPeriodRequest;
 use App\Http\Requests\UpdateAcademicPeriodRequest;
 use App\Http\Resources\AcademicPeriodResource;
 use App\Models\AcademicPeriod;
-use App\Models\Student;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;

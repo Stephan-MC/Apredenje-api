@@ -3,9 +3,9 @@
 use App\Models\AcademicPeriod;
 use App\Models\Batch;
 use App\Models\BatchType;
+use App\Models\Registration;
 use App\Models\Session;
 use App\Models\Staff;
-use App\Models\Student;
 use App\Models\Trainee;
 use App\Models\Trainer;
 use App\Models\Training;
@@ -48,13 +48,13 @@ describe('session index filtering', function () {
         $enrolledTraining = Training::factory()->create();
         $unenrolledTraining = Training::factory()->create();
 
-        Student::factory()->create([
+        Registration::factory()->create([
             'trainee_id' => $trainee->id,
             'training_id' => $enrolledTraining->id,
             'academic_period_id' => $period1->id,
         ]);
 
-        Student::factory()->create([
+        Registration::factory()->create([
             'trainee_id' => $otherTrainee->id,
             'training_id' => $unenrolledTraining->id,
             'academic_period_id' => $period1->id,
@@ -153,12 +153,12 @@ describe('session index filtering', function () {
         $batchTypeMorning = BatchType::factory()->create();
         $batchTypeEvening = BatchType::factory()->create();
 
-        Student::factory()->create([
+        Registration::factory()->create([
             'trainee_id' => $trainee->id,
             'training_id' => $trainingA->id,
             'academic_period_id' => $period1->id,
         ]);
-        Student::factory()->create([
+        Registration::factory()->create([
             'trainee_id' => $trainee->id,
             'training_id' => $trainingB->id,
             'academic_period_id' => $period2->id,

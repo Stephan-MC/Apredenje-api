@@ -24,20 +24,20 @@ class PaymentObserver
      */
     public function created(Payment $payment): void
     {
-        $student = $payment->student;
+        $registration = $payment->registration;
         $training = $payment->relationLoaded('training')
             ? $payment->training
-            : ($student?->training ?? $payment->training);
+            : ($registration?->training ?? $payment->training);
 
         if ($training !== null && ! $payment->relationLoaded('training')) {
             $payment->setRelation('training', $training);
         }
 
-        if ($student !== null && $student->fee === null && $training !== null) {
-            $student->update(['fee' => (int) $training->fee]);
+        if ($registration !== null && $registration->fee === null && $training !== null) {
+            $registration->update(['fee' => (int) $training->fee]);
         }
 
-        $recipient = $student?->trainee ?? ($student?->trainee_id ? User::find($student->trainee_id) : null);
+        $recipient = $registration?->trainee ?? ($registration?->trainee_id ? User::find($registration->trainee_id) : null);
 
         if ($recipient !== null && ! empty($recipient->email)) {
             $recipient->notify(new PaymentReceivedNotification($payment));

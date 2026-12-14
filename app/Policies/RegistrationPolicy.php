@@ -2,12 +2,12 @@
 
 namespace App\Policies;
 
-use App\Models\Student;
+use App\Models\Registration;
 use App\Models\Training;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
-class StudentPolicy
+class RegistrationPolicy
 {
     public function before(User $user, string $ability): ?bool
     {
@@ -37,11 +37,11 @@ class StudentPolicy
     /**
      * Determine whether the user can view the model.
      */
-    public function view(User $user, Student $student): bool
+    public function view(User $user, Registration $registration): bool
     {
         return $user->isAn('admin')
             || $user->isA('trainer')
-            || $student->trainee_id === $user->id;
+            || $registration->trainee_id === $user->id;
     }
 
     /**
@@ -55,7 +55,7 @@ class StudentPolicy
     /**
      * Determine whether the user can update the model.
      */
-    public function update(User $user, Student $student): bool
+    public function update(User $user, Registration $registration): bool
     {
         return $user->isAn('admin');
     }
@@ -71,14 +71,14 @@ class StudentPolicy
     /**
      * Determine whether the user can delete the model.
      */
-    public function delete(User $user, Student $student): bool|Response
+    public function delete(User $user, Registration $registration): bool|Response
     {
         if (! ($user->isAn('admin') || $user->isA('super-admin'))) {
             return false;
         }
 
-        if ($this->hasPayments($student)) {
-            return Response::deny('Cannot delete a student who has payments')
+        if ($this->hasPayments($registration)) {
+            return Response::deny('Cannot delete a registration that has payments')
                 ->withStatus(409);
         }
 
@@ -88,7 +88,7 @@ class StudentPolicy
     /**
      * Determine whether the user can restore the model.
      */
-    public function restore(User $user, Student $student): bool
+    public function restore(User $user, Registration $registration): bool
     {
         return $user->isAn('admin');
     }
@@ -96,26 +96,26 @@ class StudentPolicy
     /**
      * Determine whether the user can permanently delete the model.
      */
-    public function forceDelete(User $user, Student $student): bool|Response
+    public function forceDelete(User $user, Registration $registration): bool|Response
     {
         if (! ($user->isAn('admin') || $user->isA('super-admin'))) {
             return false;
         }
 
-        if ($this->hasPayments($student)) {
-            return Response::deny('Cannot delete a student who has payments')
+        if ($this->hasPayments($registration)) {
+            return Response::deny('Cannot delete a registration that has payments')
                 ->withStatus(409);
         }
 
         return true;
     }
 
-    private function hasPayments(Student $student): bool
+    private function hasPayments(Registration $registration): bool
     {
-        if (array_key_exists('payments_exists', $student->getAttributes())) {
-            return (bool) $student->getAttribute('payments_exists');
+        if (array_key_exists('payments_exists', $registration->getAttributes())) {
+            return (bool) $registration->getAttribute('payments_exists');
         }
 
-        return $student->payments()->exists();
+        return $registration->payments()->exists();
     }
 }

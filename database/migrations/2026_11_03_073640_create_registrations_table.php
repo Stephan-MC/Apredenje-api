@@ -15,7 +15,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('students', function (Blueprint $table) {
+        Schema::create('registrations', function (Blueprint $table) {
             $table->ulid('id')->primary();
             $table->foreignIdFor(Trainee::class, 'trainee_id')
                 ->constrained('users')
@@ -39,6 +39,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('students');
+        Schema::dropIfExists('registrations');
     }
 };

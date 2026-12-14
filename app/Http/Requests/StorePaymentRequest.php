@@ -19,7 +19,7 @@ class StorePaymentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'student_id' => ['required', 'string', 'exists:students,id'],
+            'registration_id' => ['required', 'string', 'exists:registrations,id'],
             'amount' => ['required', 'numeric', 'gt:0'],
         ];
     }

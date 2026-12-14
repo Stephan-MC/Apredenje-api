@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Observers\StudentObserver;
-use App\Policies\StudentPolicy;
-use Database\Factories\StudentFactory;
+use App\Observers\RegistrationObserver;
+use App\Policies\RegistrationPolicy;
+use Database\Factories\RegistrationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -15,13 +15,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
-#[ObservedBy(StudentObserver::class)]
-#[UsePolicy(StudentPolicy::class)]
+#[ObservedBy(RegistrationObserver::class)]
+#[UsePolicy(RegistrationPolicy::class)]
 #[Fillable('trainee_id', 'training_id', 'academic_period_id', 'registrar_id', 'fee', 'fee_reason')]
-#[Table('students')]
-class Student extends Pivot
+#[Table('registrations')]
+class Registration extends Pivot
 {
-    /** @use HasFactory<StudentFactory> */
+    /** @use HasFactory<RegistrationFactory> */
     use HasFactory, HasUlids;
 
     protected function casts(): array
@@ -50,12 +50,12 @@ class Student extends Pivot
     }
 
     /**
-     * Get the payments for the student registration.
+     * Get the payments for the registration.
      *
      * @return HasMany<Payment, $this>
      */
     public function payments(): HasMany
     {
-        return $this->hasMany(Payment::class, 'student_id');
+        return $this->hasMany(Payment::class, 'registration_id');
     }
 }

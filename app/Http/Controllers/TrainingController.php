@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreTrainingRequest;
 use App\Http\Requests\UpdateTrainingRequest;
 use App\Http\Resources\TrainingResource;
-use App\Models\Student;
+use App\Models\Registration;
 use App\Models\Training;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
@@ -60,9 +60,9 @@ class TrainingController extends Controller
     {
         Gate::authorize('delete', $training);
 
-        $training->students()
+        $training->registrations()
             ->withExists('payments')
-            ->each(fn (Student $student) => Gate::authorize('delete', $student));
+            ->each(fn (Registration $registration) => Gate::authorize('delete', $registration));
 
         $training->delete();
 

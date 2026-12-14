@@ -27,7 +27,7 @@ class DatabaseSeeder extends Seeder
                 SessionSeeder::class,
                 BatchSeeder::class,
                 QuizSeeder::class,
-                StudentSeeder::class,
+                RegistrationSeeder::class,
                 ResultSeeder::class,
                 PaymentSeeder::class,
                 InternshipSeeder::class,

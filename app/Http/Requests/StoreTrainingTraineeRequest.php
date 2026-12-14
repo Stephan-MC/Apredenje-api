@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Student;
+use App\Models\Registration;
 use App\Models\Training;
 use App\Rules\TraineeExists;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -13,7 +13,7 @@ class StoreTrainingTraineeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('create', Student::class) ?? false;
+        return $this->user()?->can('create', Registration::class) ?? false;
     }
 
     /**
@@ -29,7 +29,7 @@ class StoreTrainingTraineeRequest extends FormRequest
                 'required',
                 'ulid',
                 new TraineeExists,
-                Rule::unique('students', 'trainee_id')
+                Rule::unique('registrations', 'trainee_id')
                     ->where('training_id', $trainingId)
                     ->where('academic_period_id', $this->input('academic_period_id')),
             ],

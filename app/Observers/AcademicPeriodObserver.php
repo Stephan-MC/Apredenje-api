@@ -29,7 +29,7 @@ class AcademicPeriodObserver
      */
     public function deleting(AcademicPeriod $academicPeriod): void
     {
-        if (Payment::query()->whereHas('student', fn ($query) => $query->where('academic_period_id', $academicPeriod->id))->exists()) {
+        if (Payment::query()->whereHas('registration', fn ($query) => $query->where('academic_period_id', $academicPeriod->id))->exists()) {
             Response::deny('Cannot delete an academic period that already has payments.')
                 ->withStatus(409)
                 ->authorize();

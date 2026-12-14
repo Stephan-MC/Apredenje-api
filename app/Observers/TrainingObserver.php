@@ -29,7 +29,7 @@ class TrainingObserver
      */
     public function deleting(Training $training): void
     {
-        if (Payment::query()->whereHas('student', fn ($query) => $query->where('training_id', $training->id))->exists()) {
+        if (Payment::query()->whereHas('registration', fn ($query) => $query->where('training_id', $training->id))->exists()) {
             Response::deny('Cannot delete a training that already has payments.')
                 ->withStatus(409)
                 ->authorize();

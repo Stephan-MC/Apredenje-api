@@ -37,7 +37,7 @@ class PaymentPolicy
             return true;
         }
 
-        return $payment->student && $payment->student->trainee_id === $user->id;
+        return $payment->registration && $payment->registration->trainee_id === $user->id;
     }
 
     /**
@@ -57,7 +57,7 @@ class PaymentPolicy
             return true;
         }
 
-        return Response::deny("Only a super admin is authorized to update payments");
+        return Response::deny('Only a super admin is authorized to update payments');
     }
 
     /**
@@ -69,7 +69,7 @@ class PaymentPolicy
             return true;
         }
 
-        return Response::deny("Only a super admin is authorized to update payments");
+        return Response::deny('Only a super admin is authorized to update payments');
     }
 
     /**

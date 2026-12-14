@@ -36,26 +36,26 @@ class Training extends Model
     }
 
     /**
-     * Get the student enrollments for the training.
+     * Get the registrations for the training.
      *
-     * @return HasMany<Student, $this>
+     * @return HasMany<Registration, $this>
      */
-    public function students(): HasMany
+    public function registrations(): HasMany
     {
-        return $this->hasMany(Student::class, 'training_id');
+        return $this->hasMany(Registration::class, 'training_id');
     }
 
     /**
      * Get the trainees enrolled in the training.
      *
-     * @return BelongsToMany<Trainee, $this, Student>
+     * @return BelongsToMany<Trainee, $this, Registration>
      */
     public function trainees(): BelongsToMany
     {
-        return $this->belongsToMany(Trainee::class, 'students', 'training_id', 'trainee_id')
+        return $this->belongsToMany(Trainee::class, 'registrations', 'training_id', 'trainee_id')
             ->distinct('id')
             ->withPivot(['id', 'academic_period_id', 'fee', 'fee_reason', 'registrar_id'])
             ->withTimestamps()
-            ->using(Student::class);
+            ->using(Registration::class);
     }
 }

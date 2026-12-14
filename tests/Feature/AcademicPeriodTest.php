@@ -4,10 +4,10 @@ use App\Models\AcademicPeriod;
 use App\Models\Admin;
 use App\Models\Payment;
 use App\Models\Quiz;
+use App\Models\Registration;
 use App\Models\Result;
 use App\Models\Session;
 use App\Models\Staff;
-use App\Models\Student;
 use App\Models\Trainee;
 use App\Models\Trainer;
 use App\Models\Training;
@@ -193,7 +193,7 @@ describe('academic period routing and api endpoints', function () {
     });
 });
 
-describe('student uniqueness per academic period and result composite constraint', function () {
+describe('registration uniqueness per academic period and result composite constraint', function () {
     test('allows a trainee to enroll once per training and academic period, and blocks duplicates within the same period', function () {
         $trainee = Trainee::factory()->create();
         $otherTrainee = Trainee::factory()->create();
@@ -201,62 +201,62 @@ describe('student uniqueness per academic period and result composite constraint
         $semester1 = AcademicPeriod::factory()->create();
         $semester2 = AcademicPeriod::factory()->create();
 
-        $firstEnrollment = Student::factory()->create([
+        $firstEnrollment = Registration::factory()->create([
             'trainee_id' => $trainee->id,
             'training_id' => $training->id,
             'academic_period_id' => $semester1->id,
         ]);
 
         // Duplicate (trainee_id, training_id, academic_period_id) is rejected at the database level
-        expect(fn () => Student::factory()->create([
+        expect(fn () => Registration::factory()->create([
             'trainee_id' => $trainee->id,
             'training_id' => $training->id,
             'academic_period_id' => $semester1->id,
         ]))->toThrow(UniqueConstraintViolationException::class);
 
         // Same trainee + same training in a different academic period succeeds
-        $secondPeriodEnrollment = Student::factory()->create([
+        $secondPeriodEnrollment = Registration::factory()->create([
             'trainee_id' => $trainee->id,
             'training_id' => $training->id,
             'academic_period_id' => $semester2->id,
         ]);
 
         // Different trainee + same training + same academic period succeeds
-        $otherTraineeEnrollment = Student::factory()->create([
+        $otherTraineeEnrollment = Registration::factory()->create([
             'trainee_id' => $otherTrainee->id,
             'training_id' => $training->id,
             'academic_period_id' => $semester1->id,
         ]);
 
-        expect(Student::query()->count())->toBe(3)
+        expect(Registration::query()->count())->toBe(3)
             ->and($firstEnrollment->academicPeriod->is($semester1))->toBeTrue()
             ->and($secondPeriodEnrollment->academicPeriod->is($semester2))->toBeTrue()
             ->and($otherTraineeEnrollment->academicPeriod->is($semester1))->toBeTrue()
-            ->and($semester1->students()->count())->toBe(2)
+            ->and($semester1->registrations()->count())->toBe(2)
             ->and($trainee->enrolledTrainings()->first()->pivot->academic_period_id)->toBe($semester1->id);
     });
 
-    test('allows a student to have results across multiple quizzes while enforcing unique (student_id, quiz_id)', function () {
+    test('allows a registration to have results across multiple quizzes while enforcing unique (registration_id, quiz_id)', function () {
         $academicPeriod = AcademicPeriod::factory()->create();
         $training = Training::factory()->create();
-        $student = Student::factory()->for($training)->for($academicPeriod)->create();
+        $registration = Registration::factory()->for($training)->for($academicPeriod)->create();
         $quiz1 = Quiz::factory()->for($training)->for($academicPeriod)->create(['mark' => 50]);
         $quiz2 = Quiz::factory()->for($training)->for($academicPeriod)->create(['mark' => 100]);
 
         $result1 = Result::factory()->create([
-            'student_id' => $student->id,
+            'registration_id' => $registration->id,
             'quiz_id' => $quiz1->id,
             'mark' => 45,
         ]);
 
         $result2 = Result::factory()->create([
-            'student_id' => $student->id,
+            'registration_id' => $registration->id,
             'quiz_id' => $quiz2->id,
             'mark' => 88,
         ]);
 
         expect(fn () => Result::factory()->create([
-            'student_id' => $student->id,
+            'registration_id' => $registration->id,
             'quiz_id' => $quiz1->id,
             'mark' => 49,
         ]))->toThrow(UniqueConstraintViolationException::class);
@@ -271,11 +271,11 @@ describe('academic period deletion payment protection and session endpoints', fu
     test('blocks deleting an academic period with payments via api and direct delete, and allows clean delete without payments', function () {
         $admin = Admin::factory()->create();
         $periodWithPayments = AcademicPeriod::factory()->create();
-        $student = Student::factory()->for($periodWithPayments)->create();
-        $payment = Payment::factory()->for($student)->create();
+        $registration = Registration::factory()->for($periodWithPayments)->create();
+        $payment = Payment::factory()->for($registration)->create();
 
         $periodWithoutPayments = AcademicPeriod::factory()->create();
-        Student::factory()->for($periodWithoutPayments)->create();
+        Registration::factory()->for($periodWithoutPayments)->create();
 
         // Direct unauthenticated deletion triggers AcademicPeriodObserver::deleting()
         $observerException = null;
@@ -289,15 +289,15 @@ describe('academic period deletion payment protection and session endpoints', fu
             ->and($observerException->getMessage())->toBe('Cannot delete an academic period that already has payments.')
             ->and($observerException->status())->toBe(409);
 
-        // API deletion authorizes through StudentPolicy::delete -> 409 Conflict
+        // API deletion authorizes through RegistrationPolicy::delete -> 409 Conflict
         Sanctum::actingAs($admin);
 
         $this->deleteJson("/api/academic-period/{$periodWithPayments->id}")
             ->assertConflict()
-            ->assertJsonPath('message', 'Cannot delete a student who has payments');
+            ->assertJsonPath('message', 'Cannot delete a registration that has payments');
 
         $this->assertModelExists($periodWithPayments);
-        $this->assertModelExists($student);
+        $this->assertModelExists($registration);
         $this->assertModelExists($payment);
 
         // Clean deletion succeeds when no payments exist

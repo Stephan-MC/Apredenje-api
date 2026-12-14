@@ -32,13 +32,13 @@ class AcademicPeriod extends Model
     }
 
     /**
-     * Get the student enrollments for the academic period.
+     * Get the registrations for the academic period.
      *
-     * @return HasMany<Student, $this>
+     * @return HasMany<Registration, $this>
      */
-    public function students(): HasMany
+    public function registrations(): HasMany
     {
-        return $this->hasMany(Student::class);
+        return $this->hasMany(Registration::class);
     }
 
     /**

@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Student;
+use App\Models\Registration;
 use App\Models\Trainee;
 use App\Models\Training;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -19,11 +19,11 @@ class UpdateTrainingTraineeRequest extends FormRequest
             return false;
         }
 
-        $student = $trainee->pivot instanceof Student
+        $registration = $trainee->pivot instanceof Registration
             ? $trainee->pivot
-            : $training->students()->where('trainee_id', $trainee->id)->first();
+            : $training->registrations()->where('trainee_id', $trainee->id)->first();
 
-        return $student ? ($this->user()?->can('update', $student) ?? false) : false;
+        return $registration ? ($this->user()?->can('update', $registration) ?? false) : false;
     }
 
     /**

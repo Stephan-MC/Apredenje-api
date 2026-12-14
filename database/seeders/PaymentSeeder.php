@@ -3,8 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\Payment;
+use App\Models\Registration;
 use App\Models\Staff;
-use App\Models\Student;
 use Illuminate\Database\Seeder;
 
 class PaymentSeeder extends Seeder
@@ -14,9 +14,9 @@ class PaymentSeeder extends Seeder
      */
     public function run(): void
     {
-        $students = Student::query()->with('training')->get();
+        $registrations = Registration::query()->with('training')->get();
 
-        if ($students->isEmpty()) {
+        if ($registrations->isEmpty()) {
             Payment::factory()->count(5)->create();
 
             return;
@@ -24,14 +24,14 @@ class PaymentSeeder extends Seeder
 
         $staff = Staff::query()->get();
 
-        foreach ($students as $student) {
-            $registrarId = $student->registrar_id
+        foreach ($registrations as $registration) {
+            $registrarId = $registration->registrar_id
                 ?? ($staff->isNotEmpty() ? $staff->random()->id : Staff::factory()->create()->id);
 
             Payment::factory()->create([
-                'student_id' => $student->id,
+                'registration_id' => $registration->id,
                 'registrar_id' => $registrarId,
-                'amount' => $student->fee ?? $student->training?->fee ?? 250,
+                'amount' => $registration->fee ?? $registration->training?->fee ?? 250,
             ]);
         }
     }

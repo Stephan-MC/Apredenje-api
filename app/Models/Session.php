@@ -72,12 +72,12 @@ class Session extends Model
         $query->where(function (Builder $scoped) use ($user): void {
             $scoped->whereHas('training', fn (Builder $training) => $training->where('trainer_id', $user->id))
                 ->orWhereHas('batches', fn (Builder $batch) => $batch->where('trainer_id', $user->id))
-                ->orWhereExists(function (QueryBuilder $studentQuery) use ($user): void {
-                    $studentQuery->selectRaw('1')
-                        ->from('students')
-                        ->whereColumn('students.training_id', 'training_sessions.training_id')
-                        ->whereColumn('students.academic_period_id', 'training_sessions.academic_period_id')
-                        ->where('students.trainee_id', $user->id);
+                ->orWhereExists(function (QueryBuilder $registrationQuery) use ($user): void {
+                    $registrationQuery->selectRaw('1')
+                        ->from('registrations')
+                        ->whereColumn('registrations.training_id', 'training_sessions.training_id')
+                        ->whereColumn('registrations.academic_period_id', 'training_sessions.academic_period_id')
+                        ->where('registrations.trainee_id', $user->id);
                 });
         });
     }

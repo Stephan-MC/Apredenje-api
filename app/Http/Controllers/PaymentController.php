@@ -6,10 +6,11 @@ use App\Http\Requests\StorePaymentRequest;
 use App\Http\Requests\UpdatePaymentRequest;
 use App\Http\Resources\PaymentResource;
 use App\Models\Payment;
-use App\Models\Student;
+use App\Models\Registration;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class PaymentController extends Controller
 {
@@ -29,19 +30,19 @@ class PaymentController extends Controller
     public function store(StorePaymentRequest $request)
     {
         $attributes = $request->safe()->merge([
-            'registrar_id' => $request->user()?->id
+            'registrar_id' => $request->user()?->id,
         ]);
 
-        $student = Student::with('payments')->find($attributes->str('student_id'));
-        $paid = $student->payments->sum('amount');
-        $fee = $student->fee;
+        $registration = Registration::with('payments')->find($attributes->str('registration_id'));
+        $paid = $registration->payments->sum('amount');
+        $fee = $registration->fee;
 
-        if ($paid >=  $fee) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'The current student has completed all payments', 'payments' => $student->payments]);
+        if ($paid >= $fee) {
+            throw ValidationException::withMessages(['amount' => 'The current registration has completed all payments', 'payments' => $registration->payments]);
         }
 
         if ($paid + $request->float('amount') > $fee) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['amount' => "The current student is required to pay only ".$fee - $paid." to complete his fees"]);
+            throw ValidationException::withMessages(['amount' => 'The current registration is required to pay only '.($fee - $paid).' to complete fees']);
         }
 
         $payment = Payment::create($attributes->toArray());

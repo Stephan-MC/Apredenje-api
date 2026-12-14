@@ -3,7 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Quiz;
-use App\Models\Student;
+use App\Models\Registration;
 use App\Models\Training;
 use App\Models\User;
 
@@ -38,9 +38,8 @@ class QuizPolicy
             return true;
         }
 
-
         if ($user->isA('trainee')) {
-            return Student::query()
+            return Registration::query()
                 ->where('trainee_id', $user->id)
                 ->where('training_id', $quiz->training_id)
                 ->where('academic_period_id', $quiz->academic_period_id)->exists();
