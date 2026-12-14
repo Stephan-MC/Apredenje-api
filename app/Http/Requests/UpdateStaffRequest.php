@@ -27,7 +27,20 @@ class UpdateStaffRequest extends FormRequest
             'first_name' => ['sometimes', 'required', 'string', 'max:255'],
             'last_name' => ['sometimes', 'required', 'string', 'max:255'],
             'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($staffId)],
-            'password' => ['sometimes', Rule::excludeIf(fn (): bool => blank($this->input('password'))), 'string', 'min:8'],
+            'current_password' => [
+                'sometimes',
+                Rule::excludeIf( fn (): bool => $this->user()->isA('super-admin')),
+                'required_with_all:password,password_confirmation',
+                'current_password',
+            ],
+            'password' => [
+                'sometimes',
+                'string',
+                'min:8',
+                'confirmed',
+                'required_with:current_password'
+            ],
+            'password_confirmation' => ['same:password']
         ];
     }
 }
