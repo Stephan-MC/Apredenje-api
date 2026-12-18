@@ -28,6 +28,11 @@ class AppServiceProvider extends ServiceProvider
 
         JsonResource::withoutWrapping();
 
+        \Dedoc\Scramble\Scramble::configure()->useConfig([
+            'api_path' => '',
+            'api_domain' => 'api.' . config('app.domain')
+        ]);
+
         ResetPassword::createUrlUsing(function (object $notifiable, string $token): string {
             return config('app.frontend_url', config('app.url'))."/password-reset/{$token}?email=".urlencode($notifiable->getEmailForPasswordReset());
         });
