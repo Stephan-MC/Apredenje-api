@@ -57,7 +57,7 @@ class AdminPolicy
      */
     public function delete(User $user, Admin $admin): bool
     {
-        if ($user->isA('super-admin')) {
+        if ($user->isA('super-admin') && $user->isNot($admin)) {
             return true;
         }
 
