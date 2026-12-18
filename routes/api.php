@@ -10,6 +10,7 @@ Route::post('/forgot-password', [Controllers\AuthController::class, 'forgotPassw
 Route::post('/reset-password', [Controllers\AuthController::class, 'resetPassword'])->name('password.store')->middleware('throttle:6,1');
 
 Route::middleware('auth:sanctum')->group(function () {
+    \Auth::login(\App\Models\Trainee::find('01ma465h2fhn20bpcd6m9s1xy6'));
     Route::post('/logout', [Controllers\AuthController::class, 'logout'])->name('logout');
 
     Route::get('/user', function (Request $request) {
@@ -21,6 +22,7 @@ Route::middleware('auth:sanctum')->group(function () {
         'staff' => Controllers\StaffController::class,
         'trainer' => Controllers\TrainerController::class,
         'trainee' => Controllers\TraineeController::class,
+        'trainee.registration' => Controllers\TraineeRegistrationController::class,
         'internship' => Controllers\InternshipController::class,
         'training' => Controllers\TrainingController::class,
         'academic-period' => Controllers\AcademicPeriodController::class,

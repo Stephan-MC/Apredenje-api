@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Registration;
+use App\Models\Trainee;
 use App\Models\Training;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -23,6 +24,11 @@ class RegistrationPolicy
      */
     public function viewAny(User $user, ?Training $training = null): bool
     {
+        // Ensures The user can view all registrations belonging to him
+        if (request()->route('trainee')->id === $user->id) {
+            return true;
+        }
+
         if ($user->isAn('admin')) {
             return true;
         }
@@ -37,7 +43,7 @@ class RegistrationPolicy
     /**
      * Determine whether the user can view the model.
      */
-    public function view(User $user, Registration $registration): bool
+    public function view(User $user, Registration $registration, ?Training $training = null): bool
     {
         return $user->isAn('admin')
             || $user->isA('trainer')
