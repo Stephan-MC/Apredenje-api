@@ -23,10 +23,12 @@ class TraineeRegistrationController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Register a student for a given training
      */
     public function store(StoreTraineeRegistrationRequest $request, Trainee $trainee): RegistrationResource
     {
+        Gate::authorize('create', Registration::class);
+
         $validated = $request->validated();
         $training = Training::findOrFail($validated['training_id']);
 
