@@ -21,7 +21,7 @@ class UpdateTrainingRequest extends FormRequest
      */
     public function rules(): array
     {
-        /**@var \App\Models\Training */
+        /** @var \App\Models\Training */
         $training = $this->route('training');
         $trainingId = is_object($training) ? $training->id : $training;
 
@@ -30,6 +30,7 @@ class UpdateTrainingRequest extends FormRequest
             'code' => ['sometimes', 'required', 'string', 'max:50', Rule::unique('trainings', 'code')->ignore($trainingId)],
             'trainer_id' => ['sometimes', 'nullable', 'string', new TrainerExists],
             'fee' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'registration_fee' => ['sometimes', 'required', 'numeric', 'min:0'],
         ];
     }
 }

@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 #[ObservedBy(TrainingObserver::class)]
-#[Fillable('title', 'code', 'trainer_id', 'fee')]
+#[Fillable('title', 'code', 'trainer_id', 'fee', 'registration_fee')]
 class Training extends Model
 {
     /** @use HasFactory<TrainingFactory> */

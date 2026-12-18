@@ -23,6 +23,7 @@ class TrainingFactory extends Factory
             'code' => strtoupper(fake()->unique()->bothify('TRN-###')),
             'trainer_id' => Trainer::factory(),
             'fee' => fake()->numberBetween(100, 1000),
+            'registration_fee' => fake()->numberBetween(10, 100),
         ];
     }
 
