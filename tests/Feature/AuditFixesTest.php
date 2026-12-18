@@ -50,49 +50,78 @@ describe('ulid morph schema fixes', function () {
 });
 
 describe('password exclusion on user updates', function () {
-    test('preserves existing password when null, empty string, or whitespace is submitted', function (string $endpoint, Closure $createModel, mixed $passwordInput) {
+    test('preserves existing password when password is omitted on update', function (string $endpoint, Closure $createModel) {
         $superAdmin = Admin::factory()->superAdmin()->create();
         $target = $createModel();
 
         Sanctum::actingAs($superAdmin);
 
-        $this->putJson("/api/{$endpoint}/{$target->id}", [
+        $this->putJson($this->apiUrl("/{$endpoint}/{$target->id}"), [
             'first_name' => 'UpdatedName',
-            'password' => $passwordInput,
         ])->assertOk()
-            ->assertJsonPath('data.first_name', 'UpdatedName');
+            ->assertJsonPath('first_name', 'UpdatedName');
 
         $fresh = $target->fresh();
 
         expect($fresh->password)->not->toBeNull()
             ->and(Hash::check('original-pass', $fresh->password))->toBeTrue();
     })->with([
-        'admin with null' => ['admin', fn () => Admin::factory()->create(['password' => 'original-pass']), null],
-        'admin with empty' => ['admin', fn () => Admin::factory()->create(['password' => 'original-pass']), ''],
-        'staff with null' => ['staff', fn () => Staff::factory()->create(['password' => 'original-pass']), null],
-        'staff with empty' => ['staff', fn () => Staff::factory()->create(['password' => 'original-pass']), ''],
-        'staff with whitespace' => ['staff', fn () => Staff::factory()->create(['password' => 'original-pass']), '   '],
-        'trainer with null' => ['trainer', fn () => Trainer::factory()->create(['password' => 'original-pass']), null],
-        'trainer with empty' => ['trainer', fn () => Trainer::factory()->create(['password' => 'original-pass']), ''],
-        'trainee with null' => ['trainee', fn () => Trainee::factory()->create(['password' => 'original-pass']), null],
-        'trainee with empty' => ['trainee', fn () => Trainee::factory()->create(['password' => 'original-pass']), ''],
+        'admin' => ['admin', fn () => Admin::factory()->create(['password' => 'original-pass'])],
+        'staff' => ['staff', fn () => Staff::factory()->create(['password' => 'original-pass'])],
+        'trainer' => ['trainer', fn () => Trainer::factory()->create(['password' => 'original-pass'])],
+        'trainee' => ['trainee', fn () => Trainee::factory()->create(['password' => 'original-pass'])],
     ]);
 
-    test('rejects too-short non-empty password and updates when valid password is supplied', function () {
-        $admin = Admin::factory()->create();
+    test('rejects blank password on admin, staff, and trainee updates while trainer excludes blank password', function (string $endpoint, Closure $createModel, mixed $passwordInput, int $expectedStatus) {
+        $superAdmin = Admin::factory()->superAdmin()->create();
+        $target = $createModel();
+
+        Sanctum::actingAs($superAdmin);
+
+        $response = $this->putJson($this->apiUrl("/{$endpoint}/{$target->id}"), [
+            'first_name' => 'UpdatedName',
+            'password' => $passwordInput,
+        ]);
+
+        $response->assertStatus($expectedStatus);
+
+        $fresh = $target->fresh();
+
+        expect($fresh->password)->not->toBeNull()
+            ->and(Hash::check('original-pass', $fresh->password))->toBeTrue();
+    })->with([
+        'admin with null' => ['admin', fn () => Admin::factory()->create(['password' => 'original-pass']), null, 422],
+        'admin with empty' => ['admin', fn () => Admin::factory()->create(['password' => 'original-pass']), '', 422],
+        'staff with null' => ['staff', fn () => Staff::factory()->create(['password' => 'original-pass']), null, 422],
+        'staff with empty' => ['staff', fn () => Staff::factory()->create(['password' => 'original-pass']), '', 422],
+        'trainer with null' => ['trainer', fn () => Trainer::factory()->create(['password' => 'original-pass']), null, 200],
+        'trainer with empty' => ['trainer', fn () => Trainer::factory()->create(['password' => 'original-pass']), '', 200],
+        'trainee with null' => ['trainee', fn () => Trainee::factory()->create(['password' => 'original-pass']), null, 422],
+        'trainee with empty' => ['trainee', fn () => Trainee::factory()->create(['password' => 'original-pass']), '', 422],
+    ]);
+
+    test('rejects too-short or unconfirmed password and updates when valid confirmed password is supplied', function () {
+        $superAdmin = Admin::factory()->superAdmin()->create();
         $staff = Staff::factory()->create(['password' => 'original-pass']);
 
-        Sanctum::actingAs($admin);
+        Sanctum::actingAs($superAdmin);
 
-        $this->putJson("/api/staff/{$staff->id}", [
+        $this->putJson($this->apiUrl("/staff/{$staff->id}"), [
             'password' => 'short',
+            'password_confirmation' => 'short',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['password']);
+
+        $this->putJson($this->apiUrl("/staff/{$staff->id}"), [
+            'password' => 'new-secret-123',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['password']);
 
         expect(Hash::check('original-pass', $staff->fresh()->password))->toBeTrue();
 
-        $this->putJson("/api/staff/{$staff->id}", [
+        $this->putJson($this->apiUrl("/staff/{$staff->id}"), [
             'password' => 'new-secret-123',
+            'password_confirmation' => 'new-secret-123',
         ])->assertOk();
 
         expect(Hash::check('new-secret-123', $staff->fresh()->password))->toBeTrue();
@@ -109,21 +138,21 @@ describe('batch trainer_id validation', function () {
 
         Sanctum::actingAs($admin);
 
-        $storeRes = $this->postJson('/api/batch', [
+        $storeRes = $this->postJson($this->apiUrl('/batch'), [
             'batch_type_id' => $batchType->id,
             'session_id' => $session->id,
             'trainer_id' => $trainer1->id,
         ]);
 
         $storeRes->assertCreated()
-            ->assertJsonPath('data.trainer_id', $trainer1->id);
+            ->assertJsonPath('trainer_id', $trainer1->id);
 
-        $batchId = $storeRes->json('data.id');
+        $batchId = $storeRes->json('id');
 
-        $this->putJson("/api/batch/{$batchId}", [
+        $this->putJson($this->apiUrl("/batch/{$batchId}"), [
             'trainer_id' => $trainer2->id,
         ])->assertOk()
-            ->assertJsonPath('data.trainer_id', $trainer2->id);
+            ->assertJsonPath('trainer_id', $trainer2->id);
     });
 
     test('rejects non-trainer users and nonexistent ids for trainer_id on store and update', function (Closure $resolveId) {
@@ -140,14 +169,14 @@ describe('batch trainer_id validation', function () {
 
         Sanctum::actingAs($admin);
 
-        $this->postJson('/api/batch', [
+        $this->postJson($this->apiUrl('/batch'), [
             'batch_type_id' => $batchType->id,
             'session_id' => $session->id,
             'trainer_id' => $invalidId,
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['trainer_id']);
 
-        $this->putJson("/api/batch/{$batch->id}", [
+        $this->putJson($this->apiUrl("/batch/{$batch->id}"), [
             'trainer_id' => $invalidId,
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['trainer_id']);
@@ -165,46 +194,44 @@ describe('batch trainer_id validation', function () {
 
 describe('payment resource and update request', function () {
     test('payment responses omit training_id, include amount, and update succeeds without training_id', function () {
-        $admin = Admin::factory()->create();
+        $superAdmin = Admin::factory()->superAdmin()->create();
         $registration = Registration::factory()->create(['fee' => 300]);
 
-        Sanctum::actingAs($admin);
+        Sanctum::actingAs($superAdmin);
 
-        $storeRes = $this->postJson('/api/payment', [
+        $storeRes = $this->postJson($this->apiUrl('/payment'), [
             'registration_id' => $registration->id,
             'amount' => 300,
         ]);
 
         $storeRes->assertCreated()
             ->assertJsonStructure([
-                'data' => [
-                    'id',
-                    'registration_id',
-                    'registrar_id',
-                    'amount',
-                    'created_at',
-                    'updated_at',
-                ],
+                'id',
+                'registration_id',
+                'registrar_id',
+                'amount',
+                'created_at',
+                'updated_at',
             ])
-            ->assertJsonMissingPath('data.training_id')
-            ->assertJsonPath('data.registration_id', $registration->id)
-            ->assertJsonPath('data.amount', 300);
+            ->assertJsonMissingPath('training_id')
+            ->assertJsonPath('registration_id', $registration->id)
+            ->assertJsonPath('amount', 300);
 
-        $paymentId = $storeRes->json('data.id');
+        $paymentId = $storeRes->json('id');
 
-        $this->getJson("/api/payment/{$paymentId}")
+        $this->getJson($this->apiUrl("/payment/{$paymentId}"))
             ->assertOk()
-            ->assertJsonMissingPath('data.training_id')
-            ->assertJsonPath('data.id', $paymentId);
+            ->assertJsonMissingPath('training_id')
+            ->assertJsonPath('id', $paymentId);
 
-        $this->putJson("/api/payment/{$paymentId}", [
+        $this->putJson($this->apiUrl("/payment/{$paymentId}"), [
             'amount' => 350,
         ])->assertOk()
-            ->assertJsonMissingPath('data.training_id')
-            ->assertJsonPath('data.amount', 350);
+            ->assertJsonMissingPath('training_id')
+            ->assertJsonPath('amount', 350);
 
         $payment = Payment::find($paymentId)->load('training');
-        $withTraining = (new PaymentResource($payment))->toResponse(request())->getData(true)['data'];
+        $withTraining = (new PaymentResource($payment))->toResponse(request())->getData(true);
 
         expect($withTraining)->not->toHaveKey('training_id')
             ->and($withTraining['training']['id'])->toBe($registration->training_id);
@@ -269,11 +296,11 @@ describe('payment deletion restriction', function () {
 
         Sanctum::actingAs($admin);
 
-        $this->deleteJson("/api/trainee/{$trainee->id}")
+        $this->deleteJson($this->apiUrl("/trainee/{$trainee->id}"))
             ->assertConflict()
             ->assertJsonPath('message', 'Cannot delete a registration that has payments');
 
-        $this->deleteJson("/api/training/{$training->id}")
+        $this->deleteJson($this->apiUrl("/training/{$training->id}"))
             ->assertConflict()
             ->assertJsonPath('message', 'Cannot delete a registration that has payments');
 
@@ -297,8 +324,8 @@ describe('payment deletion restriction', function () {
 
         Sanctum::actingAs($admin);
 
-        $this->deleteJson("/api/trainee/{$traineeWithoutPayments->id}")->assertNoContent();
-        $this->deleteJson("/api/training/{$trainingWithoutPayments->id}")->assertNoContent();
+        $this->deleteJson($this->apiUrl("/trainee/{$traineeWithoutPayments->id}"))->assertNoContent();
+        $this->deleteJson($this->apiUrl("/training/{$trainingWithoutPayments->id}"))->assertNoContent();
 
         $this->assertSoftDeleted($traineeWithoutPayments);
         expect(Trainee::find($traineeWithoutPayments->id))->toBeNull();

@@ -116,8 +116,8 @@ describe('internship model, relationship, factory, and seeder', function () {
     test('resource includes loaded user when eager loaded and omits it otherwise', function () {
         $internship = Internship::factory()->create();
 
-        $withoutUser = (new InternshipResource($internship))->toResponse(request())->getData(true)['data'];
-        $withUser = (new InternshipResource($internship->load('user')))->toResponse(request())->getData(true)['data'];
+        $withoutUser = (new InternshipResource($internship))->toResponse(request())->getData(true);
+        $withUser = (new InternshipResource($internship->load('user')))->toResponse(request())->getData(true);
 
         expect($withoutUser)->toHaveKeys(['id', 'user_id', 'start_time', 'duration', 'created_at', 'updated_at'])
             ->and($withoutUser)->not->toHaveKey('user')
@@ -128,7 +128,7 @@ describe('internship model, relationship, factory, and seeder', function () {
         $admin = Admin::factory()->create();
         Sanctum::actingAs($admin);
 
-        $this->getJson('/api/intern')->assertNotFound();
+        $this->getJson($this->apiUrl('/intern'))->assertNotFound();
     });
 });
 
@@ -136,11 +136,11 @@ describe('internship api endpoints and authorization', function () {
     test('returns 401 when unauthenticated', function () {
         $internship = Internship::factory()->create();
 
-        $this->getJson('/api/internships')->assertUnauthorized();
-        $this->postJson('/api/internship', [])->assertUnauthorized();
-        $this->getJson("/api/internship/{$internship->id}")->assertUnauthorized();
-        $this->putJson("/api/internship/{$internship->id}", [])->assertUnauthorized();
-        $this->deleteJson("/api/internship/{$internship->id}")->assertUnauthorized();
+        $this->getJson($this->apiUrl('/internships'))->assertUnauthorized();
+        $this->postJson($this->apiUrl('/internship'), [])->assertUnauthorized();
+        $this->getJson($this->apiUrl("/internship/{$internship->id}"))->assertUnauthorized();
+        $this->putJson($this->apiUrl("/internship/{$internship->id}"), [])->assertUnauthorized();
+        $this->deleteJson($this->apiUrl("/internship/{$internship->id}"))->assertUnauthorized();
     });
 
     test('admin can perform full crud on internships', function () {
@@ -149,7 +149,7 @@ describe('internship api endpoints and authorization', function () {
 
         Sanctum::actingAs($admin);
 
-        $storeResponse = $this->postJson('/api/internship', [
+        $storeResponse = $this->postJson($this->apiUrl('/internship'), [
             'user_id' => $user->id,
             'start_time' => '2026-12-01 10:00:00',
             'duration' => 90,
@@ -157,19 +157,17 @@ describe('internship api endpoints and authorization', function () {
 
         $storeResponse->assertCreated()
             ->assertJsonStructure([
-                'data' => [
-                    'id',
-                    'user_id',
-                    'start_time',
-                    'duration',
-                    'created_at',
-                    'updated_at',
-                ],
+                'id',
+                'user_id',
+                'start_time',
+                'duration',
+                'created_at',
+                'updated_at',
             ])
-            ->assertJsonPath('data.user_id', $user->id)
-            ->assertJsonPath('data.duration', 90);
+            ->assertJsonPath('user_id', $user->id)
+            ->assertJsonPath('duration', 90);
 
-        $internshipId = $storeResponse->json('data.id');
+        $internshipId = $storeResponse->json('id');
         $internship = Internship::find($internshipId);
 
         $this->assertModelExists($internship);
@@ -179,28 +177,28 @@ describe('internship api endpoints and authorization', function () {
             'duration' => 90,
         ]);
 
-        $this->getJson('/api/internships')
+        $this->getJson($this->apiUrl('/internships'))
             ->assertOk()
             ->assertJsonFragment(['id' => $internshipId]);
 
-        $this->getJson("/api/internship/{$internshipId}")
+        $this->getJson($this->apiUrl("/internship/{$internshipId}"))
             ->assertOk()
-            ->assertJsonPath('data.id', $internshipId)
-            ->assertJsonPath('data.user_id', $user->id)
-            ->assertJsonPath('data.duration', 90);
+            ->assertJsonPath('id', $internshipId)
+            ->assertJsonPath('user_id', $user->id)
+            ->assertJsonPath('duration', 90);
 
-        $this->putJson("/api/internship/{$internshipId}", [
+        $this->putJson($this->apiUrl("/internship/{$internshipId}"), [
             'duration' => 180,
             'start_time' => '2027-01-15 08:00:00',
         ])->assertOk()
-            ->assertJsonPath('data.duration', 180);
+            ->assertJsonPath('duration', 180);
 
         $this->assertDatabaseHas('internships', [
             'id' => $internshipId,
             'duration' => 180,
         ]);
 
-        $this->deleteJson("/api/internship/{$internshipId}")
+        $this->deleteJson($this->apiUrl("/internship/{$internshipId}"))
             ->assertNoContent();
 
         $this->assertModelMissing($internship);
@@ -212,20 +210,20 @@ describe('internship api endpoints and authorization', function () {
 
         Sanctum::actingAs($trainer);
 
-        $this->getJson('/api/internships')->assertOk();
-        $this->getJson("/api/internship/{$internship->id}")->assertOk();
+        $this->getJson($this->apiUrl('/internships'))->assertOk();
+        $this->getJson($this->apiUrl("/internship/{$internship->id}"))->assertOk();
 
-        $this->postJson('/api/internship', [
+        $this->postJson($this->apiUrl('/internship'), [
             'user_id' => $trainer->id,
             'start_time' => '2026-12-01 10:00:00',
             'duration' => 60,
         ])->assertForbidden();
 
-        $this->putJson("/api/internship/{$internship->id}", [
+        $this->putJson($this->apiUrl("/internship/{$internship->id}"), [
             'duration' => 120,
         ])->assertForbidden();
 
-        $this->deleteJson("/api/internship/{$internship->id}")->assertForbidden();
+        $this->deleteJson($this->apiUrl("/internship/{$internship->id}"))->assertForbidden();
 
         expect($internship->fresh()->duration)->toBe(60);
     });
@@ -239,23 +237,23 @@ describe('internship api endpoints and authorization', function () {
 
         Sanctum::actingAs($trainee);
 
-        $this->getJson('/api/internships')->assertForbidden();
-        $this->getJson("/api/internship/{$ownInternship->id}")
+        $this->getJson($this->apiUrl('/internships'))->assertForbidden();
+        $this->getJson($this->apiUrl("/internship/{$ownInternship->id}"))
             ->assertOk()
-            ->assertJsonPath('data.id', $ownInternship->id);
-        $this->getJson("/api/internship/{$otherInternship->id}")->assertForbidden();
+            ->assertJsonPath('id', $ownInternship->id);
+        $this->getJson($this->apiUrl("/internship/{$otherInternship->id}"))->assertForbidden();
 
-        $this->postJson('/api/internship', [
+        $this->postJson($this->apiUrl('/internship'), [
             'user_id' => $trainee->id,
             'start_time' => '2026-12-01 10:00:00',
             'duration' => 30,
         ])->assertForbidden();
 
-        $this->putJson("/api/internship/{$ownInternship->id}", [
+        $this->putJson($this->apiUrl("/internship/{$ownInternship->id}"), [
             'duration' => 100,
         ])->assertForbidden();
 
-        $this->deleteJson("/api/internship/{$ownInternship->id}")->assertForbidden();
+        $this->deleteJson($this->apiUrl("/internship/{$ownInternship->id}"))->assertForbidden();
 
         expect($ownInternship->fresh()->duration)->toBe(45);
     });
@@ -280,7 +278,7 @@ describe('internship validation', function () {
         $admin = Admin::factory()->create();
         Sanctum::actingAs($admin);
 
-        $this->postJson('/api/internship', [])
+        $this->postJson($this->apiUrl('/internship'), [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['user_id', 'start_time', 'duration']);
 
@@ -296,7 +294,7 @@ describe('internship validation', function () {
 
         Sanctum::actingAs($admin);
 
-        $this->postJson('/api/internship', array_merge([
+        $this->postJson($this->apiUrl('/internship'), array_merge([
             'user_id' => $internship->user_id,
             'start_time' => '2026-12-15 09:00:00',
             'duration' => 30,
@@ -304,7 +302,7 @@ describe('internship validation', function () {
             ->assertUnprocessable()
             ->assertJsonValidationErrors([$errorField]);
 
-        $this->putJson("/api/internship/{$internship->id}", $payload)
+        $this->putJson($this->apiUrl("/internship/{$internship->id}"), $payload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors([$errorField]);
 

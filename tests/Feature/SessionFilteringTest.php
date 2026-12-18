@@ -27,8 +27,8 @@ describe('session index filtering', function () {
 
         Sanctum::actingAs($user);
 
-        foreach (['/api/sessions', '/api/sessions?mine=false', '/api/sessions?mine=0'] as $url) {
-            $response = $this->getJson($url)->assertOk();
+        foreach (['/sessions', '/sessions?mine=false', '/sessions?mine=0'] as $url) {
+            $response = $this->getJson($this->apiUrl($url))->assertOk();
 
             expect($response->json('data.*.id'))->toBe([
                 $early->id,
@@ -83,8 +83,8 @@ describe('session index filtering', function () {
 
         Sanctum::actingAs($trainee);
 
-        foreach (['/api/sessions?mine', '/api/sessions?mine=true', '/api/sessions?mine=1'] as $url) {
-            $response = $this->getJson($url)->assertOk();
+        foreach (['/sessions?mine', '/sessions?mine=true', '/sessions?mine=1'] as $url) {
+            $response = $this->getJson($this->apiUrl($url))->assertOk();
 
             expect($response->json('data.*.id'))
                 ->toBe([$matchingEarly->id, $matchingLate->id])
@@ -118,7 +118,7 @@ describe('session index filtering', function () {
 
         Sanctum::actingAs($trainer);
 
-        $response = $this->getJson('/api/sessions?mine=true')->assertOk();
+        $response = $this->getJson($this->apiUrl('/sessions?mine=true'))->assertOk();
 
         expect($response->json('data.*.id'))
             ->toBe([$viaTrainingAndBatch->id, $viaBatchOnly->id])
@@ -131,7 +131,7 @@ describe('session index filtering', function () {
 
         Sanctum::actingAs($actor);
 
-        $this->getJson('/api/sessions?mine=true')
+        $this->getJson($this->apiUrl('/sessions?mine=true'))
             ->assertOk()
             ->assertJsonPath('data', []);
     })->with([
@@ -188,22 +188,22 @@ describe('session index filtering', function () {
         Sanctum::actingAs($trainee);
 
         // Date-only bounds match midday sessions on that day
-        $this->getJson('/api/sessions?from=2026-10-15&to=2026-10-15&training_id='.$trainingA->id)
+        $this->getJson($this->apiUrl('/sessions?from=2026-10-15&to=2026-10-15&training_id='.$trainingA->id))
             ->assertOk()
             ->assertJsonPath('data.*.id', [$target->id]);
 
         // Filter by academic_period_id and batch_type_id
-        $this->getJson("/api/sessions?academic_period_id={$period1->id}&batch_type_id={$batchTypeMorning->id}")
+        $this->getJson($this->apiUrl("/sessions?academic_period_id={$period1->id}&batch_type_id={$batchTypeMorning->id}"))
             ->assertOk()
             ->assertJsonPath('data.*.id', [$target->id]);
 
         // Filter by trainer_id and explicit datetime bounds
-        $this->getJson("/api/sessions?trainer_id={$otherTrainer->id}&from=2026-10-15 17:00:00&to=2026-10-15 19:00:00")
+        $this->getJson($this->apiUrl("/sessions?trainer_id={$otherTrainer->id}&from=2026-10-15 17:00:00&to=2026-10-15 19:00:00"))
             ->assertOk()
             ->assertJsonPath('data.*.id', [$period2Session->id]);
 
         // Combine mine=true with academic_period_id
-        $this->getJson("/api/sessions?mine=true&academic_period_id={$period2->id}")
+        $this->getJson($this->apiUrl("/sessions?mine=true&academic_period_id={$period2->id}"))
             ->assertOk()
             ->assertJsonPath('data.*.id', [$period2Session->id]);
     });
@@ -215,31 +215,31 @@ describe('session index filtering', function () {
 
         Sanctum::actingAs($user);
 
-        $this->getJson('/api/sessions?mine=invalid')
+        $this->getJson($this->apiUrl('/sessions?mine=invalid'))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['mine']);
 
-        $this->getJson('/api/sessions?training_id=not-a-ulid&academic_period_id=not-a-ulid&batch_type_id=not-a-ulid&trainer_id=not-a-ulid')
+        $this->getJson($this->apiUrl('/sessions?training_id=not-a-ulid&academic_period_id=not-a-ulid&batch_type_id=not-a-ulid&trainer_id=not-a-ulid'))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['training_id', 'academic_period_id', 'batch_type_id', 'trainer_id']);
 
-        $this->getJson("/api/sessions?training_id={$nonExistentUlid}&academic_period_id={$nonExistentUlid}&batch_type_id={$nonExistentUlid}&trainer_id={$nonExistentUlid}")
+        $this->getJson($this->apiUrl("/sessions?training_id={$nonExistentUlid}&academic_period_id={$nonExistentUlid}&batch_type_id={$nonExistentUlid}&trainer_id={$nonExistentUlid}"))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['training_id', 'academic_period_id', 'batch_type_id', 'trainer_id']);
 
-        $this->getJson("/api/sessions?trainer_id={$trainee->id}")
+        $this->getJson($this->apiUrl("/sessions?trainer_id={$trainee->id}"))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['trainer_id']);
 
-        $this->getJson('/api/sessions?from=not-a-date&to=not-a-date')
+        $this->getJson($this->apiUrl('/sessions?from=not-a-date&to=not-a-date'))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['from', 'to']);
 
-        $this->getJson('/api/sessions?from=2026-10-20&to=2026-10-10')
+        $this->getJson($this->apiUrl('/sessions?from=2026-10-20&to=2026-10-10'))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['to']);
 
-        $this->getJson('/api/sessions?to=2026-10-10')
+        $this->getJson($this->apiUrl('/sessions?to=2026-10-10'))
             ->assertOk();
     });
 });

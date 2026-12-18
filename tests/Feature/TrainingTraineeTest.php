@@ -38,12 +38,12 @@ describe('training.trainee index and show endpoints', function () {
         Registration::factory()->for($enrolledPeriodBOnly, 'trainee')->for($training)->for($periodB)->create();
         Registration::factory()->for($enrolledOtherTraining, 'trainee')->for($otherTraining)->for($periodA)->create();
 
-        $this->getJson("/api/training/{$training->id}/trainees")->assertUnauthorized();
+        $this->getJson($this->apiUrl("/training/{$training->id}/trainees"))->assertUnauthorized();
 
         foreach ([$superAdmin, $admin, $ownerTrainer] as $actor) {
             Sanctum::actingAs($actor);
 
-            $response = $this->getJson("/api/training/{$training->id}/trainees")
+            $response = $this->getJson($this->apiUrl("/training/{$training->id}/trainees"))
                 ->assertOk()
                 ->assertJsonStructure([
                     'data' => [
@@ -55,7 +55,7 @@ describe('training.trainee index and show endpoints', function () {
             expect(collect($response->json('data'))->pluck('id')->all())
                 ->toEqualCanonicalizing([$enrolledBothPeriods->id, $enrolledPeriodBOnly->id]);
 
-            $filtered = $this->getJson("/api/training/{$training->id}/trainees?academic_period_id={$periodA->id}")
+            $filtered = $this->getJson($this->apiUrl("/training/{$training->id}/trainees?academic_period_id={$periodA->id}"))
                 ->assertOk();
 
             expect(collect($filtered->json('data'))->pluck('id')->all())
@@ -63,14 +63,14 @@ describe('training.trainee index and show endpoints', function () {
         }
 
         Sanctum::actingAs($admin);
-        $this->getJson("/api/training/{$training->id}/trainees?academic_period_id=not-a-ulid")
+        $this->getJson($this->apiUrl("/training/{$training->id}/trainees?academic_period_id=not-a-ulid"))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['academic_period_id']);
 
         foreach ([$otherTrainer, $staff, $enrolledBothPeriods] as $forbiddenActor) {
             Sanctum::actingAs($forbiddenActor);
 
-            $this->getJson("/api/training/{$training->id}/trainees")->assertForbidden();
+            $this->getJson($this->apiUrl("/training/{$training->id}/trainees"))->assertForbidden();
         }
     });
 
@@ -95,19 +95,19 @@ describe('training.trainee index and show endpoints', function () {
         foreach ([$superAdmin, $admin, $ownerTrainer] as $actor) {
             Sanctum::actingAs($actor);
 
-            $this->getJson("/api/training/{$training->id}/trainee/{$enrolledTrainee->id}")
+            $this->getJson($this->apiUrl("/training/{$training->id}/trainee/{$enrolledTrainee->id}"))
                 ->assertOk()
-                ->assertJsonPath('data.id', $enrolledTrainee->id)
-                ->assertJsonPath('data.email', $enrolledTrainee->email);
+                ->assertJsonPath('id', $enrolledTrainee->id)
+                ->assertJsonPath('email', $enrolledTrainee->email);
 
-            $this->getJson("/api/training/{$training->id}/trainee/{$unenrolledTrainee->id}")
+            $this->getJson($this->apiUrl("/training/{$training->id}/trainee/{$unenrolledTrainee->id}"))
                 ->assertNotFound();
         }
 
         foreach ([$otherTrainer, $staff, $enrolledTrainee] as $forbiddenActor) {
             Sanctum::actingAs($forbiddenActor);
 
-            $this->getJson("/api/training/{$training->id}/trainee/{$enrolledTrainee->id}")
+            $this->getJson($this->apiUrl("/training/{$training->id}/trainee/{$enrolledTrainee->id}"))
                 ->assertForbidden();
         }
     });
@@ -128,7 +128,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         foreach ([$ownerTrainer, $staff, $trainee] as $forbiddenActor) {
             Sanctum::actingAs($forbiddenActor);
 
-            $this->postJson("/api/training/{$training->id}/trainee", [
+            $this->postJson($this->apiUrl("/training/{$training->id}/trainee"), [
                 'trainee_id' => $trainee->id,
                 'academic_period_id' => $periodA->id,
             ])->assertForbidden();
@@ -137,7 +137,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         Sanctum::actingAs($admin);
 
         // Non-trainee user ULID is rejected
-        $this->postJson("/api/training/{$training->id}/trainee", [
+        $this->postJson($this->apiUrl("/training/{$training->id}/trainee"), [
             'trainee_id' => $ownerTrainer->id,
             'academic_period_id' => $periodA->id,
         ])
@@ -145,15 +145,15 @@ describe('training.trainee store, update, and destroy endpoints', function () {
             ->assertJsonValidationErrors(['trainee_id']);
 
         // Valid enrollment succeeds with 201 and TraineeResource payload
-        $this->postJson("/api/training/{$training->id}/trainee", [
+        $this->postJson($this->apiUrl("/training/{$training->id}/trainee"), [
             'trainee_id' => $trainee->id,
             'academic_period_id' => $periodA->id,
             'fee' => 250.5,
             'fee_reason' => 'Early bird discount',
         ])
             ->assertCreated()
-            ->assertJsonPath('data.id', $trainee->id)
-            ->assertJsonPath('data.email', $trainee->email);
+            ->assertJsonPath('id', $trainee->id)
+            ->assertJsonPath('email', $trainee->email);
 
         $this->assertDatabaseHas('registrations', [
             'trainee_id' => $trainee->id,
@@ -165,7 +165,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         ]);
 
         // Duplicate enrollment for the same training + academic period is rejected
-        $this->postJson("/api/training/{$training->id}/trainee", [
+        $this->postJson($this->apiUrl("/training/{$training->id}/trainee"), [
             'trainee_id' => $trainee->id,
             'academic_period_id' => $periodA->id,
         ])
@@ -175,12 +175,12 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         // Super-admin can enroll the same trainee in a different academic period
         Sanctum::actingAs($superAdmin);
 
-        $this->postJson("/api/training/{$training->id}/trainee", [
+        $this->postJson($this->apiUrl("/training/{$training->id}/trainee"), [
             'trainee_id' => $trainee->id,
             'academic_period_id' => $periodB->id,
         ])
             ->assertCreated()
-            ->assertJsonPath('data.id', $trainee->id);
+            ->assertJsonPath('id', $trainee->id);
 
         expect(Registration::query()
             ->where('trainee_id', $trainee->id)
@@ -209,7 +209,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         foreach ([$ownerTrainer, $staff, $trainee] as $forbiddenActor) {
             Sanctum::actingAs($forbiddenActor);
 
-            $this->patchJson("/api/training/{$training->id}/trainee/{$trainee->id}", [
+            $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"), [
                 'fee' => 150,
             ])->assertForbidden();
         }
@@ -217,18 +217,18 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         Sanctum::actingAs($admin);
 
         // Unenrolled trainee returns 404
-        $this->patchJson("/api/training/{$training->id}/trainee/{$unenrolledTrainee->id}", [
+        $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$unenrolledTrainee->id}"), [
             'fee' => 150,
         ])->assertNotFound();
 
         // Single enrollment update succeeds
-        $this->patchJson("/api/training/{$training->id}/trainee/{$trainee->id}", [
+        $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"), [
             'academic_period_id' => $periodB->id,
             'fee' => 175,
             'fee_reason' => 'Scholarship',
         ])
             ->assertOk()
-            ->assertJsonPath('data.id', $trainee->id);
+            ->assertJsonPath('id', $trainee->id);
 
         expect($enrollmentA->fresh())
             ->academic_period_id->toBe($periodB->id)
@@ -243,14 +243,14 @@ describe('training.trainee store, update, and destroy endpoints', function () {
             ->create(['fee' => 400]);
 
         // Ambiguous update without current_academic_period_id fails with 422
-        $this->patchJson("/api/training/{$training->id}/trainee/{$trainee->id}", [
+        $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"), [
             'fee' => 200,
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['current_academic_period_id']);
 
         // Colliding target academic_period_id fails with 422
-        $this->patchJson("/api/training/{$training->id}/trainee/{$trainee->id}", [
+        $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"), [
             'current_academic_period_id' => $periodA->id,
             'academic_period_id' => $periodB->id,
         ])
@@ -258,7 +258,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
             ->assertJsonValidationErrors(['academic_period_id']);
 
         // Targeted update with current_academic_period_id succeeds
-        $this->patchJson("/api/training/{$training->id}/trainee/{$trainee->id}", [
+        $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"), [
             'current_academic_period_id' => $periodA->id,
             'academic_period_id' => $periodC->id,
             'fee' => 225,
@@ -288,7 +288,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         foreach ([$ownerTrainer, $staff, $trainee] as $forbiddenActor) {
             Sanctum::actingAs($forbiddenActor);
 
-            $this->deleteJson("/api/training/{$training->id}/trainee/{$trainee->id}?academic_period_id=not-a-ulid")
+            $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}?academic_period_id=not-a-ulid"))
                 ->assertForbidden();
         }
 
@@ -299,7 +299,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         foreach ([$admin, $superAdmin] as $actor) {
             Sanctum::actingAs($actor);
 
-            $this->deleteJson("/api/training/{$training->id}/trainee/{$trainee->id}")
+            $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"))
                 ->assertStatus(409)
                 ->assertJsonPath('message', 'Cannot delete a registration that has payments');
 
@@ -310,7 +310,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         // Deleting only periodB (which has no payments) succeeds while leaving periodA and the trainee intact
         Sanctum::actingAs($admin);
 
-        $this->deleteJson("/api/training/{$training->id}/trainee/{$trainee->id}?academic_period_id={$periodB->id}")
+        $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}?academic_period_id={$periodB->id}"))
             ->assertNoContent();
 
         $this->assertModelMissing($enrollmentB);
@@ -318,20 +318,20 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         $this->assertModelExists($trainee);
 
         // Deleting periodB again returns 404
-        $this->deleteJson("/api/training/{$training->id}/trainee/{$trainee->id}?academic_period_id={$periodB->id}")
+        $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}?academic_period_id={$periodB->id}"))
             ->assertNotFound();
 
         // A trainee with no payments can be completely unenrolled without deleting the trainee user
         $cleanTrainee = Trainee::factory()->create();
         $cleanEnrollment = Registration::factory()->for($cleanTrainee, 'trainee')->for($training)->for($periodA)->create();
 
-        $this->deleteJson("/api/training/{$training->id}/trainee/{$cleanTrainee->id}")
+        $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$cleanTrainee->id}"))
             ->assertNoContent();
 
         $this->assertModelMissing($cleanEnrollment);
         $this->assertModelExists($cleanTrainee);
 
-        $this->getJson("/api/training/{$training->id}/trainee/{$cleanTrainee->id}")
+        $this->getJson($this->apiUrl("/training/{$training->id}/trainee/{$cleanTrainee->id}"))
             ->assertNotFound();
     });
 });

@@ -66,15 +66,15 @@ test('submodels filter correctly by role via newQuery and assign role on creatio
 test('unauthenticated users cannot access API endpoints', function () {
     $training = Training::factory()->create();
 
-    $this->getJson('/api/trainings')->assertUnauthorized();
-    $this->getJson('/api/admins')->assertUnauthorized();
-    $this->getJson('/api/staff')->assertUnauthorized();
-    $this->getJson('/api/trainers')->assertUnauthorized();
-    $this->getJson('/api/trainees')->assertUnauthorized();
-    $this->getJson('/api/internships')->assertUnauthorized();
-    $this->getJson('/api/batches')->assertUnauthorized();
-    $this->getJson("/api/training/{$training->id}/quizzes")->assertUnauthorized();
-    $this->getJson('/api/payments')->assertUnauthorized();
+    $this->getJson($this->apiUrl('/trainings'))->assertUnauthorized();
+    $this->getJson($this->apiUrl('/admins'))->assertUnauthorized();
+    $this->getJson($this->apiUrl('/staff'))->assertUnauthorized();
+    $this->getJson($this->apiUrl('/trainers'))->assertUnauthorized();
+    $this->getJson($this->apiUrl('/trainees'))->assertUnauthorized();
+    $this->getJson($this->apiUrl('/internships'))->assertUnauthorized();
+    $this->getJson($this->apiUrl('/batches'))->assertUnauthorized();
+    $this->getJson($this->apiUrl("/training/{$training->id}/quizzes"))->assertUnauthorized();
+    $this->getJson($this->apiUrl('/payments'))->assertUnauthorized();
 });
 
 test('admin can perform full CRUD on staff while non-admins are forbidden', function () {
@@ -94,8 +94,8 @@ test('admin can perform full CRUD on staff while non-admins are forbidden', func
 
     // Non-admin trainer cannot view staff
     Sanctum::actingAs($trainer);
-    $this->getJson('/api/staff')->assertForbidden();
-    $this->postJson('/api/staff', [
+    $this->getJson($this->apiUrl('/staff'))->assertForbidden();
+    $this->postJson($this->apiUrl('/staff'), [
         'first_name' => 'New',
         'last_name' => 'Staff',
         'email' => 'staff-guy@test.com',
@@ -105,29 +105,29 @@ test('admin can perform full CRUD on staff while non-admins are forbidden', func
     // Admin can perform full CRUD on staff
     Sanctum::actingAs($admin);
 
-    $postRes = $this->postJson('/api/staff', [
+    $postRes = $this->postJson($this->apiUrl('/staff'), [
         'first_name' => 'Office',
         'last_name' => 'Staff',
         'email' => 'office-staff@test.com',
         'password' => 'password123',
     ]);
     $postRes->assertCreated();
-    $staffId = $postRes->json('data.id');
+    $staffId = $postRes->json('id');
 
-    $this->getJson('/api/staff')
+    $this->getJson($this->apiUrl('/staff'))
         ->assertOk()
         ->assertJsonFragment(['email' => 'office-staff@test.com']);
 
-    $this->getJson("/api/staff/{$staffId}")
+    $this->getJson($this->apiUrl("/staff/{$staffId}"))
         ->assertOk()
-        ->assertJsonPath('data.first_name', 'Office');
+        ->assertJsonPath('first_name', 'Office');
 
-    $this->putJson("/api/staff/{$staffId}", [
+    $this->putJson($this->apiUrl("/staff/{$staffId}"), [
         'first_name' => 'Senior Office',
     ])->assertOk()
-        ->assertJsonPath('data.first_name', 'Senior Office');
+        ->assertJsonPath('first_name', 'Senior Office');
 
-    $this->deleteJson("/api/staff/{$staffId}")
+    $this->deleteJson($this->apiUrl("/staff/{$staffId}"))
         ->assertNoContent();
 
     expect(Staff::find($staffId))->toBeNull();
@@ -143,30 +143,30 @@ test('admin can perform full CRUD on training', function () {
 
     Sanctum::actingAs($admin);
 
-    $postResponse = $this->postJson('/api/training', [
+    $postResponse = $this->postJson($this->apiUrl('/training'), [
         'title' => 'Web Security Masterclass',
         'code' => 'SEC-101',
         'fee' => 500,
     ]);
     $postResponse->assertCreated()
-        ->assertJsonPath('data.title', 'Web Security Masterclass');
+        ->assertJsonPath('title', 'Web Security Masterclass');
 
-    $trainingId = $postResponse->json('data.id');
+    $trainingId = $postResponse->json('id');
 
-    $this->getJson('/api/trainings')
+    $this->getJson($this->apiUrl('/trainings'))
         ->assertOk()
         ->assertJsonFragment(['title' => 'Web Security Masterclass']);
 
-    $this->getJson("/api/training/{$trainingId}")
+    $this->getJson($this->apiUrl("/training/{$trainingId}"))
         ->assertOk()
-        ->assertJsonPath('data.id', $trainingId);
+        ->assertJsonPath('id', $trainingId);
 
-    $this->putJson("/api/training/{$trainingId}", [
+    $this->putJson($this->apiUrl("/training/{$trainingId}"), [
         'title' => 'Advanced Web Security',
     ])->assertOk()
-        ->assertJsonPath('data.title', 'Advanced Web Security');
+        ->assertJsonPath('title', 'Advanced Web Security');
 
-    $this->deleteJson("/api/training/{$trainingId}")
+    $this->deleteJson($this->apiUrl("/training/{$trainingId}"))
         ->assertNoContent();
 
     expect(Training::find($trainingId))->toBeNull();
@@ -182,14 +182,14 @@ test('non-admin trainee cannot create training', function () {
 
     Sanctum::actingAs($trainee);
 
-    $this->postJson('/api/training', [
+    $this->postJson($this->apiUrl('/training'), [
         'title' => 'Unauthorized Course',
         'code' => 'UNAUTH-1',
         'fee' => 100,
     ])->assertForbidden();
 });
 
-test('trainer can update assigned training but not training belonging to another trainer', function () {
+test('trainers cannot update trainings even when assigned to them', function () {
     $trainer1 = Trainer::create([
         'first_name' => 'Trainer',
         'last_name' => 'One',
@@ -212,12 +212,12 @@ test('trainer can update assigned training but not training belonging to another
     ]);
 
     Sanctum::actingAs($trainer1);
-    $this->putJson("/api/training/{$training->id}", [
+    $this->putJson($this->apiUrl("/training/{$training->id}"), [
         'title' => 'Trainer 1 Updated',
-    ])->assertOk();
+    ])->assertForbidden();
 
     Sanctum::actingAs($trainer2);
-    $this->putJson("/api/training/{$training->id}", [
+    $this->putJson($this->apiUrl("/training/{$training->id}"), [
         'title' => 'Trainer 2 Tampering',
     ])->assertForbidden();
 });
@@ -231,7 +231,7 @@ test('admin can manage user models and observers assign appropriate role', funct
     ]);
     Sanctum::actingAs($superAdmin);
 
-    $adminRes = $this->postJson('/api/admin', [
+    $adminRes = $this->postJson($this->apiUrl('/admin'), [
         'first_name' => 'New',
         'last_name' => 'Admin',
         'email' => 'newadmin@test.com',
@@ -240,7 +240,7 @@ test('admin can manage user models and observers assign appropriate role', funct
     $adminRes->assertCreated();
     expect(Admin::where('email', 'newadmin@test.com')->first()->isAn('admin'))->toBeTrue();
 
-    $trainerRes = $this->postJson('/api/trainer', [
+    $trainerRes = $this->postJson($this->apiUrl('/trainer'), [
         'first_name' => 'New',
         'last_name' => 'Trainer',
         'email' => 'newtrainer@test.com',
@@ -249,7 +249,7 @@ test('admin can manage user models and observers assign appropriate role', funct
     $trainerRes->assertCreated();
     expect(Trainer::where('email', 'newtrainer@test.com')->first()->isA('trainer'))->toBeTrue();
 
-    $traineeRes = $this->postJson('/api/trainee', [
+    $traineeRes = $this->postJson($this->apiUrl('/trainee'), [
         'first_name' => 'New',
         'last_name' => 'Trainee',
         'email' => 'newtrainee@test.com',
@@ -300,30 +300,30 @@ test('quizzes and payments security policies work as expected', function () {
 
     // Admin creates payment
     Sanctum::actingAs($admin);
-    $paymentRes = $this->postJson('/api/payment', [
+    $paymentRes = $this->postJson($this->apiUrl('/payment'), [
         'training_id' => $training->id,
         'registration_id' => $registration->id,
         'amount' => 350,
     ]);
     $paymentRes->assertCreated();
-    $paymentId = $paymentRes->json('data.id');
+    $paymentId = $paymentRes->json('id');
 
     // Trainee cannot view all payments
     Sanctum::actingAs($trainee);
-    $this->getJson('/api/payments')->assertForbidden();
+    $this->getJson($this->apiUrl('/payments'))->assertForbidden();
 
     // Trainee can view own payment
-    $this->getJson("/api/payment/{$paymentId}")->assertOk();
+    $this->getJson($this->apiUrl("/payment/{$paymentId}"))->assertOk();
 
     // Trainee cannot create quiz
-    $this->postJson("/api/training/{$training->id}/quiz", [
+    $this->postJson($this->apiUrl("/training/{$training->id}/quiz"), [
         'academic_period_id' => $academicPeriod->id,
         'mark' => 100,
     ])->assertForbidden();
 
     // Trainer can create quiz
     Sanctum::actingAs($trainer);
-    $quizRes = $this->postJson("/api/training/{$training->id}/quiz", [
+    $quizRes = $this->postJson($this->apiUrl("/training/{$training->id}/quiz"), [
         'academic_period_id' => $academicPeriod->id,
         'mark' => 100,
     ]);
@@ -336,7 +336,7 @@ test('admin authenticated via api login retains bouncer roles across protected e
         'password' => 'password123',
     ]);
 
-    $this->from('http://localhost')->postJson('/api/login', [
+    $this->from('http://localhost')->postJson($this->apiUrl('/login'), [
         'email' => 'login-admin@test.com',
         'password' => 'password123',
     ])->assertOk();
@@ -348,9 +348,9 @@ test('admin authenticated via api login retains bouncer roles across protected e
 
     $this->app->make('auth')->forgetGuards();
 
-    $this->from('http://localhost')->getJson('/api/staff')->assertOk();
+    $this->from('http://localhost')->getJson($this->apiUrl('/staff'))->assertOk();
 
-    $this->from('http://localhost')->postJson('/api/staff', [
+    $this->from('http://localhost')->postJson($this->apiUrl('/staff'), [
         'first_name' => 'Logged',
         'last_name' => 'Staff',
         'email' => 'logged-staff@test.com',
@@ -371,19 +371,22 @@ test('trainer authenticated via api login retains bouncer role for assigned trai
         'trainer_id' => $trainer->id,
     ]);
 
-    $this->from('http://localhost')->postJson('/api/login', [
+    $academicPeriod = AcademicPeriod::factory()->create();
+
+    $this->from('http://localhost')->postJson($this->apiUrl('/login'), [
         'email' => 'login-trainer@test.com',
         'password' => 'password123',
     ])->assertOk();
 
     $this->app->make('auth')->forgetGuards();
 
-    $this->from('http://localhost')->putJson("/api/training/{$training->id}", [
-        'title' => 'Updated Via Login',
-    ])->assertOk()
-        ->assertJsonPath('data.title', 'Updated Via Login');
+    $this->from('http://localhost')->postJson($this->apiUrl("/training/{$training->id}/quiz"), [
+        'academic_period_id' => $academicPeriod->id,
+        'mark' => 100,
+    ])->assertCreated()
+        ->assertJsonPath('training_id', $training->id);
 
-    $this->from('http://localhost')->getJson('/api/staff')->assertForbidden();
+    $this->from('http://localhost')->getJson($this->apiUrl('/staff'))->assertForbidden();
 });
 
 test('regular admin can only view and update themselves while super-admin manages all admins', function () {
@@ -393,33 +396,33 @@ test('regular admin can only view and update themselves while super-admin manage
 
     Sanctum::actingAs($admin1);
 
-    $this->getJson('/api/admins')->assertForbidden();
-    $this->postJson('/api/admin', [
+    $this->getJson($this->apiUrl('/admins'))->assertForbidden();
+    $this->postJson($this->apiUrl('/admin'), [
         'first_name' => 'Blocked',
         'last_name' => 'Admin',
         'email' => 'blocked-admin@test.com',
         'password' => 'secret1234',
     ])->assertForbidden();
-    $this->getJson("/api/admin/{$admin2->id}")->assertForbidden();
-    $this->putJson("/api/admin/{$admin2->id}", ['first_name' => 'Tampered'])->assertForbidden();
-    $this->deleteJson("/api/admin/{$admin2->id}")->assertForbidden();
+    $this->getJson($this->apiUrl("/admin/{$admin2->id}"))->assertForbidden();
+    $this->putJson($this->apiUrl("/admin/{$admin2->id}"), ['first_name' => 'Tampered'])->assertForbidden();
+    $this->deleteJson($this->apiUrl("/admin/{$admin2->id}"))->assertForbidden();
 
-    $this->getJson("/api/admin/{$admin1->id}")
+    $this->getJson($this->apiUrl("/admin/{$admin1->id}"))
         ->assertOk()
-        ->assertJsonPath('data.id', $admin1->id);
+        ->assertJsonPath('id', $admin1->id);
 
-    $this->putJson("/api/admin/{$admin1->id}", ['first_name' => 'SelfUpdated'])
+    $this->putJson($this->apiUrl("/admin/{$admin1->id}"), ['first_name' => 'SelfUpdated'])
         ->assertOk()
-        ->assertJsonPath('data.first_name', 'SelfUpdated');
+        ->assertJsonPath('first_name', 'SelfUpdated');
 
     Sanctum::actingAs($superAdmin);
 
-    $this->getJson('/api/admins')->assertOk();
-    $this->getJson("/api/admin/{$admin2->id}")->assertOk();
-    $this->putJson("/api/admin/{$admin2->id}", ['first_name' => 'SuperUpdated'])
+    $this->getJson($this->apiUrl('/admins'))->assertOk();
+    $this->getJson($this->apiUrl("/admin/{$admin2->id}"))->assertOk();
+    $this->putJson($this->apiUrl("/admin/{$admin2->id}"), ['first_name' => 'SuperUpdated'])
         ->assertOk()
-        ->assertJsonPath('data.first_name', 'SuperUpdated');
-    $this->deleteJson("/api/admin/{$admin2->id}")->assertNoContent();
+        ->assertJsonPath('first_name', 'SuperUpdated');
+    $this->deleteJson($this->apiUrl("/admin/{$admin2->id}"))->assertNoContent();
 
     expect(Admin::find($admin2->id))->toBeNull();
 });
@@ -483,14 +486,14 @@ test('welcome and payment notifications are queued instead of sent synchronously
     Mail::fake();
     Sanctum::actingAs($admin);
 
-    $this->postJson('/api/staff', [
+    $this->postJson($this->apiUrl('/staff'), [
         'first_name' => 'Queued',
         'last_name' => 'Staff',
         'email' => 'queued-staff@test.com',
         'password' => 'password123',
     ])->assertCreated();
 
-    $this->postJson('/api/payment', [
+    $this->postJson($this->apiUrl('/payment'), [
         'registration_id' => $registration->id,
         'amount' => 250,
     ])->assertCreated();
@@ -533,7 +536,7 @@ test('deleting a staff member preserves registrations and linked payments', func
 
     Sanctum::actingAs($admin);
 
-    $this->deleteJson("/api/staff/{$staff->id}")
+    $this->deleteJson($this->apiUrl("/staff/{$staff->id}"))
         ->assertNoContent();
 
     $this->assertSoftDeleted($staff);

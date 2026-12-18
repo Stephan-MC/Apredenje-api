@@ -24,28 +24,28 @@ describe('academic period routing and api endpoints', function () {
     test('registers plural index and singular item routes for academic periods', function () {
         $period = AcademicPeriod::factory()->create();
 
-        expect(route('academic-periods', absolute: false))->toBe('/api/academic-periods')
-            ->and(route('academic-period.store', absolute: false))->toBe('/api/academic-period')
-            ->and(route('academic-period.show', $period, absolute: false))->toBe("/api/academic-period/{$period->id}")
-            ->and(route('academic-period.update', $period, absolute: false))->toBe("/api/academic-period/{$period->id}")
-            ->and(route('academic-period.destroy', $period, absolute: false))->toBe("/api/academic-period/{$period->id}");
+        expect(route('api.academic-periods', absolute: false))->toBe('/academic-periods')
+            ->and(route('api.academic-period.store', absolute: false))->toBe('/academic-period')
+            ->and(route('api.academic-period.show', $period, absolute: false))->toBe("/academic-period/{$period->id}")
+            ->and(route('api.academic-period.update', $period, absolute: false))->toBe("/academic-period/{$period->id}")
+            ->and(route('api.academic-period.destroy', $period, absolute: false))->toBe("/academic-period/{$period->id}");
     });
 
     test('returns 401 when unauthenticated', function () {
         $period = AcademicPeriod::factory()->create();
 
-        $this->getJson('/api/academic-periods')->assertUnauthorized();
-        $this->postJson('/api/academic-period', [])->assertUnauthorized();
-        $this->getJson("/api/academic-period/{$period->id}")->assertUnauthorized();
-        $this->putJson("/api/academic-period/{$period->id}", [])->assertUnauthorized();
-        $this->deleteJson("/api/academic-period/{$period->id}")->assertUnauthorized();
+        $this->getJson($this->apiUrl('/academic-periods'))->assertUnauthorized();
+        $this->postJson($this->apiUrl('/academic-period'), [])->assertUnauthorized();
+        $this->getJson($this->apiUrl("/academic-period/{$period->id}"))->assertUnauthorized();
+        $this->putJson($this->apiUrl("/academic-period/{$period->id}"), [])->assertUnauthorized();
+        $this->deleteJson($this->apiUrl("/academic-period/{$period->id}"))->assertUnauthorized();
     });
 
     test('admin and super-admin can perform full crud on academic periods including partial updates', function (Closure $createActor) {
         $actor = $createActor();
         Sanctum::actingAs($actor);
 
-        $storeRes = $this->postJson('/api/academic-period', [
+        $storeRes = $this->postJson($this->apiUrl('/academic-period'), [
             'name' => '2026-2027 Semester 1',
             'start_date' => '2026-09-01',
             'end_date' => '2027-01-31',
@@ -53,56 +53,54 @@ describe('academic period routing and api endpoints', function () {
 
         $storeRes->assertCreated()
             ->assertJsonStructure([
-                'data' => [
-                    'id',
-                    'name',
-                    'start_date',
-                    'end_date',
-                    'created_at',
-                    'updated_at',
-                ],
+                'id',
+                'name',
+                'start_date',
+                'end_date',
+                'created_at',
+                'updated_at',
             ])
-            ->assertJsonPath('data.name', '2026-2027 Semester 1')
-            ->assertJsonPath('data.start_date', '2026-09-01')
-            ->assertJsonPath('data.end_date', '2027-01-31');
+            ->assertJsonPath('name', '2026-2027 Semester 1')
+            ->assertJsonPath('start_date', '2026-09-01')
+            ->assertJsonPath('end_date', '2027-01-31');
 
-        $periodId = $storeRes->json('data.id');
+        $periodId = $storeRes->json('id');
         $period = AcademicPeriod::findOrFail($periodId);
 
-        $this->getJson('/api/academic-periods')
+        $this->getJson($this->apiUrl('/academic-periods'))
             ->assertOk()
             ->assertJsonFragment(['id' => $periodId]);
 
-        $this->getJson("/api/academic-period/{$periodId}")
+        $this->getJson($this->apiUrl("/academic-period/{$periodId}"))
             ->assertOk()
-            ->assertJsonPath('data.name', '2026-2027 Semester 1');
+            ->assertJsonPath('name', '2026-2027 Semester 1');
 
         // Partial update changing only start_date
-        $this->putJson("/api/academic-period/{$periodId}", [
+        $this->putJson($this->apiUrl("/academic-period/{$periodId}"), [
             'start_date' => '2026-09-15',
         ])->assertOk()
-            ->assertJsonPath('data.start_date', '2026-09-15')
-            ->assertJsonPath('data.end_date', '2027-01-31');
+            ->assertJsonPath('start_date', '2026-09-15')
+            ->assertJsonPath('end_date', '2027-01-31');
 
         // Partial update changing only end_date while keeping same name
-        $this->putJson("/api/academic-period/{$periodId}", [
+        $this->putJson($this->apiUrl("/academic-period/{$periodId}"), [
             'name' => '2026-2027 Semester 1',
             'end_date' => '2027-02-15',
         ])->assertOk()
-            ->assertJsonPath('data.start_date', '2026-09-15')
-            ->assertJsonPath('data.end_date', '2027-02-15');
+            ->assertJsonPath('start_date', '2026-09-15')
+            ->assertJsonPath('end_date', '2027-02-15');
 
         // Full update
-        $this->putJson("/api/academic-period/{$periodId}", [
+        $this->putJson($this->apiUrl("/academic-period/{$periodId}"), [
             'name' => '2026-2027 Term 1 Revised',
             'start_date' => '2026-10-01',
             'end_date' => '2027-03-01',
         ])->assertOk()
-            ->assertJsonPath('data.name', '2026-2027 Term 1 Revised')
-            ->assertJsonPath('data.start_date', '2026-10-01')
-            ->assertJsonPath('data.end_date', '2027-03-01');
+            ->assertJsonPath('name', '2026-2027 Term 1 Revised')
+            ->assertJsonPath('start_date', '2026-10-01')
+            ->assertJsonPath('end_date', '2027-03-01');
 
-        $this->deleteJson("/api/academic-period/{$periodId}")
+        $this->deleteJson($this->apiUrl("/academic-period/{$periodId}"))
             ->assertNoContent();
 
         $this->assertModelMissing($period);
@@ -117,20 +115,20 @@ describe('academic period routing and api endpoints', function () {
 
         Sanctum::actingAs($actor);
 
-        $this->getJson('/api/academic-periods')->assertOk();
-        $this->getJson("/api/academic-period/{$period->id}")->assertOk();
+        $this->getJson($this->apiUrl('/academic-periods'))->assertOk();
+        $this->getJson($this->apiUrl("/academic-period/{$period->id}"))->assertOk();
 
-        $this->postJson('/api/academic-period', [
+        $this->postJson($this->apiUrl('/academic-period'), [
             'name' => 'Blocked Period',
             'start_date' => '2026-09-01',
             'end_date' => '2027-01-31',
         ])->assertForbidden();
 
-        $this->putJson("/api/academic-period/{$period->id}", [
+        $this->putJson($this->apiUrl("/academic-period/{$period->id}"), [
             'name' => 'Blocked Update',
         ])->assertForbidden();
 
-        $this->deleteJson("/api/academic-period/{$period->id}")
+        $this->deleteJson($this->apiUrl("/academic-period/{$period->id}"))
             ->assertForbidden();
 
         $this->assertModelExists($period);
@@ -156,12 +154,12 @@ describe('academic period routing and api endpoints', function () {
         Sanctum::actingAs($admin);
 
         // Missing fields
-        $this->postJson('/api/academic-period', [])
+        $this->postJson($this->apiUrl('/academic-period'), [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['name', 'start_date', 'end_date']);
 
         // Duplicate name and invalid end_date <= start_date on store
-        $this->postJson('/api/academic-period', [
+        $this->postJson($this->apiUrl('/academic-period'), [
             'name' => '2026-2027 Term A',
             'start_date' => '2026-09-01',
             'end_date' => '2026-09-01',
@@ -169,7 +167,7 @@ describe('academic period routing and api endpoints', function () {
             ->assertJsonValidationErrors(['name', 'end_date']);
 
         // Full update with duplicate name and end_date < start_date
-        $this->putJson("/api/academic-period/{$target->id}", [
+        $this->putJson($this->apiUrl("/academic-period/{$target->id}"), [
             'name' => '2026-2027 Term A',
             'start_date' => '2027-06-01',
             'end_date' => '2027-05-01',
@@ -177,13 +175,13 @@ describe('academic period routing and api endpoints', function () {
             ->assertJsonValidationErrors(['name', 'end_date']);
 
         // Partial start_date-only update >= existing end_date
-        $this->putJson("/api/academic-period/{$target->id}", [
+        $this->putJson($this->apiUrl("/academic-period/{$target->id}"), [
             'start_date' => '2027-05-10',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['start_date']);
 
         // Partial end_date-only update <= existing start_date
-        $this->putJson("/api/academic-period/{$target->id}", [
+        $this->putJson($this->apiUrl("/academic-period/{$target->id}"), [
             'end_date' => '2027-01-10',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['end_date']);
@@ -289,22 +287,23 @@ describe('academic period deletion payment protection and session endpoints', fu
             ->and($observerException->getMessage())->toBe('Cannot delete an academic period that already has payments.')
             ->and($observerException->status())->toBe(409);
 
-        // API deletion authorizes through RegistrationPolicy::delete -> 409 Conflict
+        // API deletion is blocked by AcademicPeriodPolicy::delete when registrations exist
         Sanctum::actingAs($admin);
 
-        $this->deleteJson("/api/academic-period/{$periodWithPayments->id}")
-            ->assertConflict()
-            ->assertJsonPath('message', 'Cannot delete a registration that has payments');
+        $this->deleteJson($this->apiUrl("/academic-period/{$periodWithPayments->id}"))
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Cannot delete a period with registrations, quizzes or training sessions');
 
         $this->assertModelExists($periodWithPayments);
         $this->assertModelExists($registration);
         $this->assertModelExists($payment);
 
-        // Clean deletion succeeds when no payments exist
-        $this->deleteJson("/api/academic-period/{$periodWithoutPayments->id}")
-            ->assertNoContent();
+        // A period with registrations (even without payments) is also blocked by AcademicPeriodPolicy::delete
+        $this->deleteJson($this->apiUrl("/academic-period/{$periodWithoutPayments->id}"))
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Cannot delete a period with registrations, quizzes or training sessions');
 
-        $this->assertModelMissing($periodWithoutPayments);
+        $this->assertModelExists($periodWithoutPayments);
     });
 
     test('session endpoints require, validate, and expose academic_period_id', function () {
@@ -315,14 +314,14 @@ describe('academic period deletion payment protection and session endpoints', fu
 
         Sanctum::actingAs($admin);
 
-        $this->postJson('/api/session', [
+        $this->postJson($this->apiUrl('/session'), [
             'training_id' => $training->id,
             'time' => '2026-10-01 09:00:00',
             'duration' => 90,
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['academic_period_id']);
 
-        $storeRes = $this->postJson('/api/session', [
+        $storeRes = $this->postJson($this->apiUrl('/session'), [
             'training_id' => $training->id,
             'academic_period_id' => $period1->id,
             'time' => '2026-10-01 09:00:00',
@@ -330,23 +329,23 @@ describe('academic period deletion payment protection and session endpoints', fu
         ]);
 
         $storeRes->assertCreated()
-            ->assertJsonPath('data.academic_period_id', $period1->id);
+            ->assertJsonPath('academic_period_id', $period1->id);
 
-        $sessionId = $storeRes->json('data.id');
+        $sessionId = $storeRes->json('id');
 
-        $this->putJson("/api/session/{$sessionId}", [
+        $this->putJson($this->apiUrl("/session/{$sessionId}"), [
             'academic_period_id' => '01ARZ3NDEKTSV4RRFFQ69G5FAV',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['academic_period_id']);
 
-        $this->putJson("/api/session/{$sessionId}", [
+        $this->putJson($this->apiUrl("/session/{$sessionId}"), [
             'academic_period_id' => $period2->id,
         ])->assertOk()
-            ->assertJsonPath('data.academic_period_id', $period2->id);
+            ->assertJsonPath('academic_period_id', $period2->id);
 
-        $this->getJson("/api/session/{$sessionId}")
+        $this->getJson($this->apiUrl("/session/{$sessionId}"))
             ->assertOk()
-            ->assertJsonPath('data.academic_period_id', $period2->id);
+            ->assertJsonPath('academic_period_id', $period2->id);
 
         expect(Session::findOrFail($sessionId)->academicPeriod->is($period2))->toBeTrue();
     });

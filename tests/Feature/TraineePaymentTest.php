@@ -53,12 +53,12 @@ describe('trainee.payment nested resource', function () {
         $otherReg = Registration::factory()->for($otherTrainee, 'trainee')->for($alphaTraining)->for($periodA)->create(['fee' => 300]);
         Payment::factory()->for($otherReg)->create(['amount' => 300]);
 
-        $this->getJson("/api/trainee/{$trainee->id}/payments")->assertUnauthorized();
+        $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payments"))->assertUnauthorized();
 
         foreach ([$superAdmin, $admin, $trainee] as $actor) {
             Sanctum::actingAs($actor);
 
-            $response = $this->getJson("/api/trainee/{$trainee->id}/payments")
+            $response = $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payments"))
                 ->assertOk()
                 ->assertJsonStructure([
                     'data' => [
@@ -94,7 +94,7 @@ describe('trainee.payment nested resource', function () {
         // Optional academic_period_id filter narrows grouped payments to that period
         Sanctum::actingAs($trainee);
 
-        $filtered = $this->getJson("/api/trainee/{$trainee->id}/payments?academic_period_id={$periodB->id}")
+        $filtered = $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payments?academic_period_id={$periodB->id}"))
             ->assertOk();
 
         expect($filtered->json('data'))->toHaveCount(1)
@@ -104,18 +104,18 @@ describe('trainee.payment nested resource', function () {
             ->and($filtered->json('data.0.payments.0.id'))->toBe($alphaPayment2->id);
 
         // Invalid academic_period_id returns 422
-        $this->getJson("/api/trainee/{$trainee->id}/payments?academic_period_id=not-a-ulid")
+        $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payments?academic_period_id=not-a-ulid"))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['academic_period_id']);
 
         // Trainee still cannot list global payments
-        $this->getJson('/api/payments')->assertForbidden();
+        $this->getJson($this->apiUrl('/payments'))->assertForbidden();
 
         // Other trainee, trainer, and staff cannot view this trainee's payments
         foreach ([$otherTrainee, $trainer, $staff] as $forbiddenActor) {
             Sanctum::actingAs($forbiddenActor);
 
-            $this->getJson("/api/trainee/{$trainee->id}/payments")->assertForbidden();
+            $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payments"))->assertForbidden();
         }
     });
 
@@ -140,24 +140,24 @@ describe('trainee.payment nested resource', function () {
         foreach ([$superAdmin, $admin, $trainee] as $actor) {
             Sanctum::actingAs($actor);
 
-            $this->getJson("/api/trainee/{$trainee->id}/payment/{$payment->id}")
+            $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$payment->id}"))
                 ->assertOk()
-                ->assertJsonPath('data.id', $payment->id)
-                ->assertJsonPath('data.registration_id', $registration->id)
-                ->assertJsonPath('data.training.id', $training->id);
+                ->assertJsonPath('id', $payment->id)
+                ->assertJsonPath('registration_id', $registration->id)
+                ->assertJsonPath('training.id', $training->id);
 
             // Payment belonging to another trainee or soft-deleted returns 404 via scoped binding
-            $this->getJson("/api/trainee/{$trainee->id}/payment/{$otherPayment->id}")
+            $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$otherPayment->id}"))
                 ->assertNotFound();
 
-            $this->getJson("/api/trainee/{$trainee->id}/payment/{$deletedPayment->id}")
+            $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$deletedPayment->id}"))
                 ->assertNotFound();
         }
 
         foreach ([$otherTrainee, $trainer, $staff] as $forbiddenActor) {
             Sanctum::actingAs($forbiddenActor);
 
-            $this->getJson("/api/trainee/{$trainee->id}/payment/{$payment->id}")
+            $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$payment->id}"))
                 ->assertForbidden();
         }
     });
@@ -170,20 +170,20 @@ describe('trainee.payment nested resource', function () {
 
         Sanctum::actingAs($admin);
 
-        $this->postJson("/api/trainee/{$trainee->id}/payment", [
+        $this->postJson($this->apiUrl("/trainee/{$trainee->id}/payment"), [
             'registration_id' => $registration->id,
             'amount' => 100,
         ])->assertNotFound();
 
-        $this->putJson("/api/trainee/{$trainee->id}/payment/{$payment->id}", [
+        $this->putJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$payment->id}"), [
             'amount' => 200,
         ])->assertMethodNotAllowed();
 
-        $this->patchJson("/api/trainee/{$trainee->id}/payment/{$payment->id}", [
+        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$payment->id}"), [
             'amount' => 200,
         ])->assertMethodNotAllowed();
 
-        $this->deleteJson("/api/trainee/{$trainee->id}/payment/{$payment->id}")
+        $this->deleteJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$payment->id}"))
             ->assertMethodNotAllowed();
     });
 });

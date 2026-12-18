@@ -20,20 +20,20 @@ describe('routing registrar', function () {
         $training = Training::factory()->create();
         $quiz = Quiz::factory()->for($training)->create();
 
-        expect(route('trainings', absolute: false))->toBe('/api/trainings')
-            ->and(route('training.store', absolute: false))->toBe('/api/training')
-            ->and(route('training.show', $training, absolute: false))->toBe("/api/training/{$training->id}")
-            ->and(route('training.quizzes', $training, absolute: false))->toBe("/api/training/{$training->id}/quizzes")
-            ->and(route('training.quiz.store', $training, absolute: false))->toBe("/api/training/{$training->id}/quiz")
-            ->and(route('training.quiz.show', [$training, $quiz], absolute: false))->toBe("/api/training/{$training->id}/quiz/{$quiz->id}");
+        expect(route('api.trainings', absolute: false))->toBe('/trainings')
+            ->and(route('api.training.store', absolute: false))->toBe('/training')
+            ->and(route('api.training.show', $training, absolute: false))->toBe("/training/{$training->id}")
+            ->and(route('api.training.quizzes', $training, absolute: false))->toBe("/training/{$training->id}/quizzes")
+            ->and(route('api.training.quiz.store', $training, absolute: false))->toBe("/training/{$training->id}/quiz")
+            ->and(route('api.training.quiz.show', [$training, $quiz], absolute: false))->toBe("/training/{$training->id}/quiz/{$quiz->id}");
     });
 
     test('legacy flat quiz endpoint returns 404', function () {
         $admin = Admin::factory()->create();
         Sanctum::actingAs($admin);
 
-        $this->getJson('/api/quiz')->assertNotFound();
-        $this->getJson('/api/quizzes')->assertNotFound();
+        $this->getJson($this->apiUrl('/quiz'))->assertNotFound();
+        $this->getJson($this->apiUrl('/quizzes'))->assertNotFound();
     });
 });
 
@@ -41,11 +41,11 @@ describe('training endpoints and trainer_id validation', function () {
     test('returns 401 when unauthenticated', function () {
         $training = Training::factory()->create();
 
-        $this->getJson('/api/trainings')->assertUnauthorized();
-        $this->postJson('/api/training', [])->assertUnauthorized();
-        $this->getJson("/api/training/{$training->id}")->assertUnauthorized();
-        $this->putJson("/api/training/{$training->id}", [])->assertUnauthorized();
-        $this->deleteJson("/api/training/{$training->id}")->assertUnauthorized();
+        $this->getJson($this->apiUrl('/trainings'))->assertUnauthorized();
+        $this->postJson($this->apiUrl('/training'), [])->assertUnauthorized();
+        $this->getJson($this->apiUrl("/training/{$training->id}"))->assertUnauthorized();
+        $this->putJson($this->apiUrl("/training/{$training->id}"), [])->assertUnauthorized();
+        $this->deleteJson($this->apiUrl("/training/{$training->id}"))->assertUnauthorized();
     });
 
     test('admin can perform full crud on trainings with valid trainer or null trainer_id', function () {
@@ -54,7 +54,7 @@ describe('training endpoints and trainer_id validation', function () {
 
         Sanctum::actingAs($admin);
 
-        $storeWithTrainer = $this->postJson('/api/training', [
+        $storeWithTrainer = $this->postJson($this->apiUrl('/training'), [
             'title' => 'Laravel Architecture',
             'code' => 'LAR-101',
             'trainer_id' => $trainer->id,
@@ -63,27 +63,25 @@ describe('training endpoints and trainer_id validation', function () {
 
         $storeWithTrainer->assertCreated()
             ->assertJsonStructure([
-                'data' => [
-                    'id',
-                    'title',
-                    'code',
-                    'trainer_id',
-                    'fee',
-                    'created_at',
-                    'updated_at',
-                ],
+                'id',
+                'title',
+                'code',
+                'trainer_id',
+                'fee',
+                'created_at',
+                'updated_at',
             ])
-            ->assertJsonPath('data.title', 'Laravel Architecture')
-            ->assertJsonPath('data.code', 'LAR-101')
-            ->assertJsonPath('data.trainer_id', $trainer->id)
-            ->assertJsonPath('data.fee', 450);
+            ->assertJsonPath('title', 'Laravel Architecture')
+            ->assertJsonPath('code', 'LAR-101')
+            ->assertJsonPath('trainer_id', $trainer->id)
+            ->assertJsonPath('fee', 450);
 
-        $trainingId = $storeWithTrainer->json('data.id');
+        $trainingId = $storeWithTrainer->json('id');
         $training = Training::find($trainingId);
 
         $this->assertModelExists($training);
 
-        $storeWithoutTrainer = $this->postJson('/api/training', [
+        $storeWithoutTrainer = $this->postJson($this->apiUrl('/training'), [
             'title' => 'Unassigned Training',
             'code' => 'UN-100',
             'trainer_id' => null,
@@ -91,29 +89,29 @@ describe('training endpoints and trainer_id validation', function () {
         ]);
 
         $storeWithoutTrainer->assertCreated()
-            ->assertJsonPath('data.trainer_id', null);
+            ->assertJsonPath('trainer_id', null);
 
-        $this->getJson('/api/trainings')
+        $this->getJson($this->apiUrl('/trainings'))
             ->assertOk()
             ->assertJsonFragment(['id' => $trainingId])
             ->assertJsonFragment(['code' => 'UN-100']);
 
-        $this->getJson("/api/training/{$trainingId}")
+        $this->getJson($this->apiUrl("/training/{$trainingId}"))
             ->assertOk()
-            ->assertJsonPath('data.id', $trainingId);
+            ->assertJsonPath('id', $trainingId);
 
-        $this->putJson("/api/training/{$trainingId}", [
+        $this->putJson($this->apiUrl("/training/{$trainingId}"), [
             'title' => 'Laravel Architecture v2',
             'code' => 'LAR-101',
         ])->assertOk()
-            ->assertJsonPath('data.title', 'Laravel Architecture v2');
+            ->assertJsonPath('title', 'Laravel Architecture v2');
 
         $this->assertDatabaseHas('trainings', [
             'id' => $trainingId,
             'title' => 'Laravel Architecture v2',
         ]);
 
-        $this->deleteJson("/api/training/{$trainingId}")
+        $this->deleteJson($this->apiUrl("/training/{$trainingId}"))
             ->assertNoContent();
 
         $this->assertModelMissing($training);
@@ -127,7 +125,7 @@ describe('training endpoints and trainer_id validation', function () {
 
         Sanctum::actingAs($admin);
 
-        $this->postJson('/api/training', [
+        $this->postJson($this->apiUrl('/training'), [
             'title' => 'Invalid Trainer Training',
             'code' => 'INV-001',
             'trainer_id' => $invalidTrainerId,
@@ -135,7 +133,7 @@ describe('training endpoints and trainer_id validation', function () {
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['trainer_id']);
 
-        $this->putJson("/api/training/{$training->id}", [
+        $this->putJson($this->apiUrl("/training/{$training->id}"), [
             'trainer_id' => $invalidTrainerId,
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['trainer_id']);
@@ -157,23 +155,23 @@ describe('training endpoints and trainer_id validation', function () {
 
         Sanctum::actingAs($admin);
 
-        $this->postJson('/api/training', [])
+        $this->postJson($this->apiUrl('/training'), [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['title', 'code', 'fee']);
 
-        $this->postJson('/api/training', [
+        $this->postJson($this->apiUrl('/training'), [
             'title' => 'Duplicate Code',
             'code' => 'DUP-100',
             'fee' => 100,
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['code']);
 
-        $this->putJson("/api/training/{$other->id}", [
+        $this->putJson($this->apiUrl("/training/{$other->id}"), [
             'code' => 'DUP-100',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['code']);
 
-        $this->postJson('/api/training', [
+        $this->postJson($this->apiUrl('/training'), [
             'title' => 'Negative Fee',
             'code' => 'NEG-100',
             'fee' => -1,
@@ -191,29 +189,28 @@ describe('training endpoints and trainer_id validation', function () {
         $training = Training::factory()->create(['trainer_id' => $trainer1->id]);
 
         Sanctum::actingAs($trainee);
-        $this->getJson('/api/trainings')->assertOk();
-        $this->getJson("/api/training/{$training->id}")->assertOk();
-        $this->postJson('/api/training', [
+        $this->getJson($this->apiUrl('/trainings'))->assertOk();
+        $this->getJson($this->apiUrl("/training/{$training->id}"))->assertOk();
+        $this->postJson($this->apiUrl('/training'), [
             'title' => 'Blocked',
             'code' => 'BLK-1',
             'fee' => 100,
         ])->assertForbidden();
-        $this->putJson("/api/training/{$training->id}", ['title' => 'Blocked'])->assertForbidden();
-        $this->deleteJson("/api/training/{$training->id}")->assertForbidden();
+        $this->putJson($this->apiUrl("/training/{$training->id}"), ['title' => 'Blocked'])->assertForbidden();
+        $this->deleteJson($this->apiUrl("/training/{$training->id}"))->assertForbidden();
 
         Sanctum::actingAs($trainer1);
-        $this->postJson('/api/training', [
+        $this->postJson($this->apiUrl('/training'), [
             'title' => 'Trainer Blocked',
             'code' => 'TRN-BLK',
             'fee' => 100,
         ])->assertForbidden();
-        $this->putJson("/api/training/{$training->id}", ['title' => 'Trainer Updated'])
-            ->assertOk()
-            ->assertJsonPath('data.title', 'Trainer Updated');
-        $this->deleteJson("/api/training/{$training->id}")->assertForbidden();
+        $this->putJson($this->apiUrl("/training/{$training->id}"), ['title' => 'Trainer Updated'])
+            ->assertForbidden();
+        $this->deleteJson($this->apiUrl("/training/{$training->id}"))->assertForbidden();
 
         Sanctum::actingAs($trainer2);
-        $this->putJson("/api/training/{$training->id}", ['title' => 'Other Trainer Tamper'])->assertForbidden();
+        $this->putJson($this->apiUrl("/training/{$training->id}"), ['title' => 'Other Trainer Tamper'])->assertForbidden();
     });
 });
 
@@ -222,11 +219,11 @@ describe('nested training.quiz endpoints', function () {
         $training = Training::factory()->create();
         $quiz = Quiz::factory()->for($training)->create();
 
-        $this->getJson("/api/training/{$training->id}/quizzes")->assertUnauthorized();
-        $this->postJson("/api/training/{$training->id}/quiz", [])->assertUnauthorized();
-        $this->getJson("/api/training/{$training->id}/quiz/{$quiz->id}")->assertUnauthorized();
-        $this->putJson("/api/training/{$training->id}/quiz/{$quiz->id}", [])->assertUnauthorized();
-        $this->deleteJson("/api/training/{$training->id}/quiz/{$quiz->id}")->assertUnauthorized();
+        $this->getJson($this->apiUrl("/training/{$training->id}/quizzes"))->assertUnauthorized();
+        $this->postJson($this->apiUrl("/training/{$training->id}/quiz"), [])->assertUnauthorized();
+        $this->getJson($this->apiUrl("/training/{$training->id}/quiz/{$quiz->id}"))->assertUnauthorized();
+        $this->putJson($this->apiUrl("/training/{$training->id}/quiz/{$quiz->id}"), [])->assertUnauthorized();
+        $this->deleteJson($this->apiUrl("/training/{$training->id}/quiz/{$quiz->id}"))->assertUnauthorized();
     });
 
     test('admin can perform full nested crud and index only lists quizzes for the parent training', function () {
@@ -239,47 +236,45 @@ describe('nested training.quiz endpoints', function () {
 
         Sanctum::actingAs($admin);
 
-        $storeResponse = $this->postJson("/api/training/{$training->id}/quiz", [
+        $storeResponse = $this->postJson($this->apiUrl("/training/{$training->id}/quiz"), [
             'academic_period_id' => $academicPeriod->id,
             'mark' => 100,
         ]);
 
         $storeResponse->assertCreated()
             ->assertJsonStructure([
-                'data' => [
-                    'id',
-                    'training_id',
-                    'academic_period_id',
-                    'mark',
-                ],
+                'id',
+                'training_id',
+                'academic_period_id',
+                'mark',
             ])
-            ->assertJsonPath('data.training_id', $training->id)
-            ->assertJsonPath('data.academic_period_id', $academicPeriod->id)
-            ->assertJsonPath('data.mark', 100);
+            ->assertJsonPath('training_id', $training->id)
+            ->assertJsonPath('academic_period_id', $academicPeriod->id)
+            ->assertJsonPath('mark', 100);
 
-        $quizId = $storeResponse->json('data.id');
+        $quizId = $storeResponse->json('id');
         $quiz = Quiz::find($quizId);
 
         $this->assertModelExists($quiz);
 
-        $this->getJson("/api/training/{$training->id}/quizzes")
+        $this->getJson($this->apiUrl("/training/{$training->id}/quizzes"))
             ->assertOk()
             ->assertJsonFragment(['id' => $quizId])
             ->assertJsonMissing(['id' => $otherQuiz->id]);
 
-        $this->getJson("/api/training/{$training->id}/quiz/{$quizId}")
+        $this->getJson($this->apiUrl("/training/{$training->id}/quiz/{$quizId}"))
             ->assertOk()
-            ->assertJsonPath('data.id', $quizId)
-            ->assertJsonPath('data.training_id', $training->id)
-            ->assertJsonPath('data.academic_period_id', $academicPeriod->id)
-            ->assertJsonPath('data.mark', 100);
+            ->assertJsonPath('id', $quizId)
+            ->assertJsonPath('training_id', $training->id)
+            ->assertJsonPath('academic_period_id', $academicPeriod->id)
+            ->assertJsonPath('mark', 100);
 
-        $this->putJson("/api/training/{$training->id}/quiz/{$quizId}", [
+        $this->putJson($this->apiUrl("/training/{$training->id}/quiz/{$quizId}"), [
             'academic_period_id' => $otherAcademicPeriod->id,
             'mark' => 50,
         ])->assertOk()
-            ->assertJsonPath('data.academic_period_id', $otherAcademicPeriod->id)
-            ->assertJsonPath('data.mark', 50);
+            ->assertJsonPath('academic_period_id', $otherAcademicPeriod->id)
+            ->assertJsonPath('mark', 50);
 
         $this->assertDatabaseHas('quizzes', [
             'id' => $quizId,
@@ -288,7 +283,7 @@ describe('nested training.quiz endpoints', function () {
             'mark' => 50,
         ]);
 
-        $this->deleteJson("/api/training/{$training->id}/quiz/{$quizId}")
+        $this->deleteJson($this->apiUrl("/training/{$training->id}/quiz/{$quizId}"))
             ->assertNoContent();
 
         $this->assertModelMissing($quiz);
@@ -302,9 +297,9 @@ describe('nested training.quiz endpoints', function () {
 
         Sanctum::actingAs($admin);
 
-        $this->getJson("/api/training/{$trainingA->id}/quiz/{$quizOfB->id}")->assertNotFound();
-        $this->putJson("/api/training/{$trainingA->id}/quiz/{$quizOfB->id}", ['mark' => 10])->assertNotFound();
-        $this->deleteJson("/api/training/{$trainingA->id}/quiz/{$quizOfB->id}")->assertNotFound();
+        $this->getJson($this->apiUrl("/training/{$trainingA->id}/quiz/{$quizOfB->id}"))->assertNotFound();
+        $this->putJson($this->apiUrl("/training/{$trainingA->id}/quiz/{$quizOfB->id}"), ['mark' => 10])->assertNotFound();
+        $this->deleteJson($this->apiUrl("/training/{$trainingA->id}/quiz/{$quizOfB->id}"))->assertNotFound();
 
         $this->assertModelExists($quizOfB);
         expect($quizOfB->fresh()->mark)->toBe(75);
@@ -320,39 +315,39 @@ describe('nested training.quiz endpoints', function () {
 
         // Assigned trainer can view, create, update, and delete quizzes on own training
         Sanctum::actingAs($assignedTrainer);
-        $this->getJson("/api/training/{$training->id}/quizzes")->assertOk();
-        $this->getJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertOk();
-        $created = $this->postJson("/api/training/{$training->id}/quiz", [
+        $this->getJson($this->apiUrl("/training/{$training->id}/quizzes"))->assertOk();
+        $this->getJson($this->apiUrl("/training/{$training->id}/quiz/{$existingQuiz->id}"))->assertOk();
+        $created = $this->postJson($this->apiUrl("/training/{$training->id}/quiz"), [
             'academic_period_id' => $academicPeriod->id,
             'mark' => 60,
         ]);
         $created->assertCreated()
-            ->assertJsonPath('data.training_id', $training->id)
-            ->assertJsonPath('data.academic_period_id', $academicPeriod->id);
-        $createdQuizId = $created->json('data.id');
+            ->assertJsonPath('training_id', $training->id)
+            ->assertJsonPath('academic_period_id', $academicPeriod->id);
+        $createdQuizId = $created->json('id');
 
-        $this->putJson("/api/training/{$training->id}/quiz/{$createdQuizId}", ['mark' => 70])
+        $this->putJson($this->apiUrl("/training/{$training->id}/quiz/{$createdQuizId}"), ['mark' => 70])
             ->assertOk()
-            ->assertJsonPath('data.mark', 70);
+            ->assertJsonPath('mark', 70);
 
-        $this->deleteJson("/api/training/{$training->id}/quiz/{$createdQuizId}")
+        $this->deleteJson($this->apiUrl("/training/{$training->id}/quiz/{$createdQuizId}"))
             ->assertNoContent();
 
         // Other trainer can list quizzes but cannot view a quiz from another trainer's training, create, update, or delete
         Sanctum::actingAs($otherTrainer);
-        $this->getJson("/api/training/{$training->id}/quizzes")->assertOk();
-        $this->getJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertForbidden();
-        $this->postJson("/api/training/{$training->id}/quiz", ['academic_period_id' => $academicPeriod->id, 'mark' => 90])->assertForbidden();
-        $this->putJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}", ['mark' => 90])->assertForbidden();
-        $this->deleteJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertForbidden();
+        $this->getJson($this->apiUrl("/training/{$training->id}/quizzes"))->assertOk();
+        $this->getJson($this->apiUrl("/training/{$training->id}/quiz/{$existingQuiz->id}"))->assertForbidden();
+        $this->postJson($this->apiUrl("/training/{$training->id}/quiz"), ['academic_period_id' => $academicPeriod->id, 'mark' => 90])->assertForbidden();
+        $this->putJson($this->apiUrl("/training/{$training->id}/quiz/{$existingQuiz->id}"), ['mark' => 90])->assertForbidden();
+        $this->deleteJson($this->apiUrl("/training/{$training->id}/quiz/{$existingQuiz->id}"))->assertForbidden();
 
         // Trainee cannot list, view, create, update, or delete quizzes
         Sanctum::actingAs($trainee);
-        $this->getJson("/api/training/{$training->id}/quizzes")->assertForbidden();
-        $this->getJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertForbidden();
-        $this->postJson("/api/training/{$training->id}/quiz", ['academic_period_id' => $academicPeriod->id, 'mark' => 90])->assertForbidden();
-        $this->putJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}", ['mark' => 90])->assertForbidden();
-        $this->deleteJson("/api/training/{$training->id}/quiz/{$existingQuiz->id}")->assertForbidden();
+        $this->getJson($this->apiUrl("/training/{$training->id}/quizzes"))->assertForbidden();
+        $this->getJson($this->apiUrl("/training/{$training->id}/quiz/{$existingQuiz->id}"))->assertForbidden();
+        $this->postJson($this->apiUrl("/training/{$training->id}/quiz"), ['academic_period_id' => $academicPeriod->id, 'mark' => 90])->assertForbidden();
+        $this->putJson($this->apiUrl("/training/{$training->id}/quiz/{$existingQuiz->id}"), ['mark' => 90])->assertForbidden();
+        $this->deleteJson($this->apiUrl("/training/{$training->id}/quiz/{$existingQuiz->id}"))->assertForbidden();
 
         expect($existingQuiz->fresh()->mark)->toBe(40);
     });
@@ -367,12 +362,12 @@ describe('nested training.quiz endpoints', function () {
 
         $storePayload = $payload === [] ? [] : array_merge(['academic_period_id' => $academicPeriod->id, 'mark' => 50], $payload);
 
-        $this->postJson("/api/training/{$training->id}/quiz", $storePayload)
+        $this->postJson($this->apiUrl("/training/{$training->id}/quiz"), $storePayload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors($errorKeys);
 
         if ($payload !== []) {
-            $this->putJson("/api/training/{$training->id}/quiz/{$quiz->id}", $payload)
+            $this->putJson($this->apiUrl("/training/{$training->id}/quiz/{$quiz->id}"), $payload)
                 ->assertUnprocessable()
                 ->assertJsonValidationErrors($errorKeys);
         }

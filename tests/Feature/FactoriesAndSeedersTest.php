@@ -159,8 +159,8 @@ describe('database seeder', function () {
             ->and(Payment::query()->count())->toBe(20)
             ->and(Internship::query()->count())->toBe(User::query()->count());
 
-        $superAdmin = Admin::query()->where('email', 'superadmin@apredenje.test')->first();
-        $systemAdmin = Admin::query()->where('email', 'admin@apredenje.test')->first();
+        $superAdmin = Admin::query()->where('email', 'superadmin@'.config('app.domain'))->first();
+        $systemAdmin = Admin::query()->where('email', 'admin@'.config('app.domain'))->first();
         $testUser = User::query()->where('email', 'test@example.com')->first();
 
         expect($superAdmin)->not->toBeNull()

@@ -27,7 +27,7 @@ describe('register', function () {
         Queue::fake([SendQueuedNotifications::class]);
         Mail::fake();
 
-        $response = $this->from('http://localhost')->postJson('/api/register', [
+        $response = $this->from('http://localhost')->postJson($this->apiUrl('/register'), [
             'first_name' => 'Jane',
             'last_name' => 'Doe',
             'email' => 'jane@example.com',
@@ -37,19 +37,17 @@ describe('register', function () {
 
         $response->assertCreated()
             ->assertJsonStructure([
-                'data' => [
-                    'id',
-                    'first_name',
-                    'last_name',
-                    'email',
-                    'created_at',
-                    'updated_at',
-                ],
+                'id',
+                'first_name',
+                'last_name',
+                'email',
+                'created_at',
+                'updated_at',
             ])
-            ->assertJsonPath('data.first_name', 'Jane')
-            ->assertJsonPath('data.last_name', 'Doe')
-            ->assertJsonPath('data.email', 'jane@example.com')
-            ->assertJsonMissingPath('data.password');
+            ->assertJsonPath('first_name', 'Jane')
+            ->assertJsonPath('last_name', 'Doe')
+            ->assertJsonPath('email', 'jane@example.com')
+            ->assertJsonMissingPath('password');
 
         $trainee = Trainee::where('email', 'jane@example.com')->first();
 
@@ -69,20 +67,20 @@ describe('register', function () {
 
         $this->app->make('auth')->forgetGuards();
 
-        $this->from('http://localhost')->getJson('/api/user')
+        $this->from('http://localhost')->getJson($this->apiUrl('/user'))
             ->assertOk()
-            ->assertJsonPath('data.id', $trainee->id);
+            ->assertJsonPath('id', $trainee->id);
 
-        $this->from('http://localhost')->getJson("/api/trainee/{$trainee->id}")
+        $this->from('http://localhost')->getJson($this->apiUrl("/trainee/{$trainee->id}"))
             ->assertOk()
-            ->assertJsonPath('data.id', $trainee->id);
+            ->assertJsonPath('id', $trainee->id);
 
-        $this->from('http://localhost')->getJson('/api/staff')
+        $this->from('http://localhost')->getJson($this->apiUrl('/staff'))
             ->assertForbidden();
     });
 
     test('registers a trainee on stateless requests without an origin header', function () {
-        $response = $this->postJson('/api/register', [
+        $response = $this->postJson($this->apiUrl('/register'), [
             'first_name' => 'Stateless',
             'last_name' => 'Trainee',
             'email' => 'stateless@example.com',
@@ -91,7 +89,7 @@ describe('register', function () {
         ]);
 
         $response->assertCreated()
-            ->assertJsonPath('data.email', 'stateless@example.com');
+            ->assertJsonPath('email', 'stateless@example.com');
 
         $trainee = Trainee::where('email', 'stateless@example.com')->first();
 
@@ -100,7 +98,7 @@ describe('register', function () {
     });
 
     test('returns 422 when required fields are missing', function () {
-        $response = $this->postJson('/api/register', []);
+        $response = $this->postJson($this->apiUrl('/register'), []);
 
         $response->assertUnprocessable()
             ->assertJsonValidationErrors(['first_name', 'last_name', 'email', 'password']);
@@ -112,7 +110,7 @@ describe('register', function () {
     test('returns 422 when email is already taken', function () {
         User::factory()->create(['email' => 'taken@example.com']);
 
-        $response = $this->postJson('/api/register', [
+        $response = $this->postJson($this->apiUrl('/register'), [
             'first_name' => 'Duplicate',
             'last_name' => 'User',
             'email' => 'taken@example.com',
@@ -140,7 +138,7 @@ describe('register', function () {
             unset($payload['password_confirmation']);
         }
 
-        $response = $this->postJson('/api/register', $payload);
+        $response = $this->postJson($this->apiUrl('/register'), $payload);
 
         $response->assertUnprocessable()
             ->assertJsonValidationErrors([$errorField]);
@@ -162,16 +160,16 @@ describe('login', function () {
             'password' => 'password123',
         ]);
 
-        $response = $this->from('http://localhost')->postJson('/api/login', [
+        $response = $this->from('http://localhost')->postJson($this->apiUrl('/login'), [
             'email' => 'john@example.com',
             'password' => 'password123',
         ]);
 
         $response->assertOk()
-            ->assertJsonPath('data.id', $user->id)
-            ->assertJsonPath('data.email', 'john@example.com')
-            ->assertJsonPath('data.first_name', $user->first_name)
-            ->assertJsonPath('data.last_name', $user->last_name);
+            ->assertJsonPath('id', $user->id)
+            ->assertJsonPath('email', 'john@example.com')
+            ->assertJsonPath('first_name', $user->first_name)
+            ->assertJsonPath('last_name', $user->last_name);
 
         $this->assertAuthenticatedAs($user, 'web');
     });
@@ -182,7 +180,7 @@ describe('login', function () {
             'password' => 'password123',
         ]);
 
-        $response = $this->postJson('/api/login', [
+        $response = $this->postJson($this->apiUrl('/login'), [
             'email' => 'john@example.com',
             'password' => 'wrong-password',
         ]);
@@ -194,7 +192,7 @@ describe('login', function () {
     });
 
     test('returns 422 when required fields are missing', function () {
-        $response = $this->postJson('/api/login', []);
+        $response = $this->postJson($this->apiUrl('/login'), []);
 
         $response->assertUnprocessable()
             ->assertJsonValidationErrors(['email', 'password']);
@@ -209,13 +207,13 @@ describe('login', function () {
         Event::fake([Lockout::class]);
 
         for ($i = 0; $i < 5; $i++) {
-            $this->postJson('/api/login', [
+            $this->postJson($this->apiUrl('/login'), [
                 'email' => $user->email,
                 'password' => 'wrong-password',
             ])->assertUnprocessable();
         }
 
-        $response = $this->postJson('/api/login', [
+        $response = $this->postJson($this->apiUrl('/login'), [
             'email' => $user->email,
             'password' => 'wrong-password',
         ]);
@@ -234,12 +232,12 @@ describe('logout', function () {
             'password' => 'password123',
         ]);
 
-        $this->from('http://localhost')->postJson('/api/login', [
+        $this->from('http://localhost')->postJson($this->apiUrl('/login'), [
             'email' => 'logout@example.com',
             'password' => 'password123',
         ])->assertOk();
 
-        $response = $this->from('http://localhost')->postJson('/api/logout');
+        $response = $this->from('http://localhost')->postJson($this->apiUrl('/logout'));
 
         $response->assertNoContent();
         $this->assertGuest('web');
@@ -249,13 +247,13 @@ describe('logout', function () {
         $user = User::factory()->create();
         Sanctum::actingAs($user);
 
-        $response = $this->postJson('/api/logout');
+        $response = $this->postJson($this->apiUrl('/logout'));
 
         $response->assertNoContent();
     });
 
     test('returns 401 when unauthenticated user attempts to logout', function () {
-        $this->postJson('/api/logout')->assertUnauthorized();
+        $this->postJson($this->apiUrl('/logout'))->assertUnauthorized();
     });
 });
 
@@ -267,7 +265,7 @@ describe('forgot-password', function () {
             'email' => 'reset@example.com',
         ]);
 
-        $response = $this->postJson('/api/forgot-password', [
+        $response = $this->postJson($this->apiUrl('/forgot-password'), [
             'email' => 'reset@example.com',
         ]);
 
@@ -282,7 +280,7 @@ describe('forgot-password', function () {
     test('returns 422 when user email does not exist', function () {
         Notification::fake();
 
-        $response = $this->postJson('/api/forgot-password', [
+        $response = $this->postJson($this->apiUrl('/forgot-password'), [
             'email' => 'nonexistent@example.com',
         ]);
 
@@ -295,7 +293,7 @@ describe('forgot-password', function () {
     });
 
     test('returns 422 when email is invalid', function () {
-        $response = $this->postJson('/api/forgot-password', [
+        $response = $this->postJson($this->apiUrl('/forgot-password'), [
             'email' => 'not-an-email',
         ]);
 
@@ -315,7 +313,7 @@ describe('reset-password', function () {
 
         Event::fake([PasswordReset::class]);
 
-        $response = $this->postJson('/api/reset-password', [
+        $response = $this->postJson($this->apiUrl('/reset-password'), [
             'token' => $token,
             'email' => 'newpass@example.com',
             'password' => 'new-secure-password',
@@ -338,7 +336,7 @@ describe('reset-password', function () {
             'password' => 'old-password',
         ]);
 
-        $response = $this->postJson('/api/reset-password', [
+        $response = $this->postJson($this->apiUrl('/reset-password'), [
             'token' => 'invalid-token',
             'email' => 'newpass@example.com',
             'password' => 'new-secure-password',
@@ -360,7 +358,7 @@ describe('reset-password', function () {
 
         $token = Password::broker()->createToken($user);
 
-        $response = $this->postJson('/api/reset-password', [
+        $response = $this->postJson($this->apiUrl('/reset-password'), [
             'token' => $token,
             'email' => 'newpass@example.com',
             'password' => 'new-secure-password',

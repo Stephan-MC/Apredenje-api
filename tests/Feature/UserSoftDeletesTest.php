@@ -70,7 +70,7 @@ describe('user soft deletes', function () {
             'id' => $token->id,
         ]);
 
-        $this->postJson('/api/login', [
+        $this->postJson($this->apiUrl('/login'), [
             'email' => 'soft-deleted@apredenje.test',
             'password' => 'secret1234',
         ])->assertUnprocessable()
