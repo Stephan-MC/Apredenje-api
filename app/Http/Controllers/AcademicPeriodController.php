@@ -39,7 +39,7 @@ class AcademicPeriodController extends Controller
     {
         Gate::authorize('view', $academicPeriod);
 
-        return new AcademicPeriodResource($academicPeriod);
+        return  AcademicPeriodResource::make($academicPeriod);
     }
 
     /**
@@ -60,5 +60,7 @@ class AcademicPeriodController extends Controller
         Gate::authorize('delete', $academicPeriod);
 
         $academicPeriod->delete();
+
+        return response()->noContent();
     }
 }

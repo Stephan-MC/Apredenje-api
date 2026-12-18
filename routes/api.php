@@ -10,7 +10,6 @@ Route::post('/forgot-password', [Controllers\AuthController::class, 'forgotPassw
 Route::post('/reset-password', [Controllers\AuthController::class, 'resetPassword'])->name('password.store')->middleware('throttle:6,1');
 
 Route::middleware('auth:sanctum')->group(function () {
-    // \Auth::login(\App\Models\Admin::first());
     Route::post('/logout', [Controllers\AuthController::class, 'logout'])->name('logout');
 
     Route::get('/user', function (Request $request) {
