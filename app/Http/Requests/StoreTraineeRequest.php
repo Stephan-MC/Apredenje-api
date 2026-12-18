@@ -4,9 +4,8 @@ namespace App\Http\Requests;
 
 use App\Models\Trainee;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Foundation\Http\FormRequest;
 
-class StoreTraineeRequest extends FormRequest
+class StoreTraineeRequest extends StoreUserRequest
 {
     public function authorize(): bool
     {
@@ -18,11 +17,8 @@ class StoreTraineeRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
-        ];
+        return array_merge(parent::rules(), [
+            //
+        ]);
     }
 }

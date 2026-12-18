@@ -4,9 +4,8 @@ namespace App\Http\Requests;
 
 use App\Models\Admin;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Foundation\Http\FormRequest;
 
-class StoreAdminRequest extends FormRequest
+class StoreAdminRequest extends StoreUserRequest
 {
     public function authorize(): bool
     {
@@ -18,11 +17,8 @@ class StoreAdminRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
-        ];
+        return array_merge(parent::rules(), [
+            //
+        ]);
     }
 }
