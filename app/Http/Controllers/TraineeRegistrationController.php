@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreTraineeRegistrationRequest;
+use App\Http\Requests\UpdateTraineeRegistrationRequest;
 use App\Http\Resources\RegistrationResource;
 use App\Models\Registration;
 use App\Models\Trainee;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Gate;
 class TraineeRegistrationController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Display all the Registrations of a given trainee
      */
     public function index(Trainee $trainee)
     {
@@ -23,7 +24,7 @@ class TraineeRegistrationController extends Controller
     }
 
     /**
-     * Register a student for a given training
+     * Register a trainee for a given training
      */
     public function store(StoreTraineeRegistrationRequest $request, Trainee $trainee): RegistrationResource
     {
@@ -55,12 +56,23 @@ class TraineeRegistrationController extends Controller
     }
 
     /**
-     * Display the specified resource.
+     * Show a specified registration beloging to a trainee
      */
     public function show(Trainee $trainee, Registration $registration)
     {
         Gate::authorize('view', $registration);
 
         return $registration->toResource();
+    }
+
+    /**
+     * Update a specified registration belonging to a trainee.
+     */
+    public function update(UpdateTraineeRegistrationRequest $request, Trainee $trainee, Registration $registration): RegistrationResource
+    {
+        Gate::authorize('update', $registration);
+        $registration->update($request->validated());
+
+        return new RegistrationResource($registration->load('training'));
     }
 }
