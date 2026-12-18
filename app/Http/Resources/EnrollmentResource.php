@@ -2,13 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Enrollment;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @property-read \App\Models\Registration $resource
+ * @property-read Enrollment $resource
  */
-class RegistrationResource extends JsonResource
+class EnrollmentResource extends JsonResource
 {
     /**
      * Transform the resource into an array.

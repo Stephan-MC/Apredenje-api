@@ -37,36 +37,37 @@ class Training extends Model
     }
 
     /**
-     * Get the registrations for the training.
+     * Get the enrollments for the training.
      *
-     * @return HasMany<Registration, $this>
+     * @return HasMany<Enrollment, $this>
      */
-    public function registrations(): HasMany
+    public function enrollments(): HasMany
     {
-        return $this->hasMany(Registration::class, 'training_id');
+        return $this->hasMany(Enrollment::class, 'training_id');
     }
 
     /**
      * Get the trainees enrolled in the training.
      *
-     * @return BelongsToMany<Trainee, $this, Registration>
+     * @return BelongsToMany<Trainee, $this, Enrollment>
      */
     public function trainees(): BelongsToMany
     {
-        return $this->belongsToMany(Trainee::class, 'registrations', 'training_id', 'trainee_id')
+        return $this->belongsToMany(Trainee::class, 'enrollments', 'training_id', 'trainee_id')
             ->distinct('id')
             ->withPivot(['id', 'academic_period_id', 'fee', 'fee_reason', 'registrar_id'])
             ->withTimestamps()
-            ->using(Registration::class);
+            ->using(Enrollment::class);
     }
 
     /**
-     * Get the payments made for registrations in the training.
+     * Get the payments made for enrollments in the training.
      *
-     * @return HasManyThrough<Payment, Registration, $this>
+     * @return HasManyThrough<Payment, Enrollment, $this>
      */
     public function payments(): HasManyThrough
     {
-        return $this->hasManyThrough(Payment::class, Registration::class, 'training_id', 'registration_id');
+        return $this->hasManyThrough(Payment::class, Enrollment::class, 'training_id', 'payable_id')
+            ->where('payments.payable_type', (new Enrollment)->getMorphClass());
     }
 }

@@ -3,13 +3,13 @@
 namespace Database\Seeders;
 
 use App\Models\AcademicPeriod;
-use App\Models\Registration;
+use App\Models\Enrollment;
 use App\Models\Staff;
 use App\Models\Trainee;
 use App\Models\Training;
 use Illuminate\Database\Seeder;
 
-class RegistrationSeeder extends Seeder
+class EnrollmentSeeder extends Seeder
 {
     /**
      * Run the database seeds.
@@ -40,7 +40,7 @@ class RegistrationSeeder extends Seeder
             $selectedTrainings = $trainings->shuffle()->take(min(2, $trainings->count()));
 
             foreach ($selectedTrainings as $training) {
-                Registration::factory()->create([
+                Enrollment::factory()->create([
                     'trainee_id' => $trainee->id,
                     'training_id' => $training->id,
                     'academic_period_id' => $period->id,

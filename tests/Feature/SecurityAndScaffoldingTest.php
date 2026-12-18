@@ -2,9 +2,9 @@
 
 use App\Models\AcademicPeriod;
 use App\Models\Admin;
+use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\Quiz;
-use App\Models\Registration;
 use App\Models\Staff;
 use App\Models\Trainee;
 use App\Models\Trainer;
@@ -290,7 +290,7 @@ test('quizzes and payments security policies work as expected', function () {
 
     $academicPeriod = AcademicPeriod::factory()->create();
 
-    $registration = Registration::create([
+    $enrollment = Enrollment::create([
         'trainee_id' => $trainee->id,
         'training_id' => $training->id,
         'academic_period_id' => $academicPeriod->id,
@@ -301,8 +301,8 @@ test('quizzes and payments security policies work as expected', function () {
     // Admin creates payment
     Sanctum::actingAs($admin);
     $paymentRes = $this->postJson($this->apiUrl('/payment'), [
-        'training_id' => $training->id,
-        'registration_id' => $registration->id,
+        'payable_type' => 'enrollment',
+        'payable_id' => $enrollment->id,
         'amount' => 350,
     ]);
     $paymentRes->assertCreated();
@@ -474,7 +474,7 @@ test('welcome and payment notifications are queued instead of sent synchronously
         'trainer_id' => $trainer->id,
     ]);
     $academicPeriod = AcademicPeriod::factory()->create();
-    $registration = Registration::create([
+    $enrollment = Enrollment::create([
         'trainee_id' => $trainee->id,
         'training_id' => $training->id,
         'academic_period_id' => $academicPeriod->id,
@@ -494,7 +494,8 @@ test('welcome and payment notifications are queued instead of sent synchronously
     ])->assertCreated();
 
     $this->postJson($this->apiUrl('/payment'), [
-        'registration_id' => $registration->id,
+        'payable_type' => 'enrollment',
+        'payable_id' => $enrollment->id,
         'amount' => 250,
     ])->assertCreated();
 
@@ -507,7 +508,7 @@ test('welcome and payment notifications are queued instead of sent synchronously
     Mail::assertNothingSent();
 });
 
-test('deleting a staff member preserves registrations and linked payments', function () {
+test('deleting a staff member preserves enrollments and linked payments', function () {
     $admin = Admin::factory()->create();
     $staff = Staff::factory()->create();
     $trainer = Trainer::factory()->create();
@@ -520,7 +521,7 @@ test('deleting a staff member preserves registrations and linked payments', func
     ]);
 
     $academicPeriod = AcademicPeriod::factory()->create();
-    $registration = Registration::create([
+    $enrollment = Enrollment::create([
         'trainee_id' => $trainee->id,
         'training_id' => $training->id,
         'academic_period_id' => $academicPeriod->id,
@@ -529,7 +530,8 @@ test('deleting a staff member preserves registrations and linked payments', func
     ]);
 
     $payment = Payment::create([
-        'registration_id' => $registration->id,
+        'payable_type' => 'enrollment',
+        'payable_id' => $enrollment->id,
         'registrar_id' => $staff->id,
         'amount' => 400,
     ]);
@@ -542,19 +544,21 @@ test('deleting a staff member preserves registrations and linked payments', func
     $this->assertSoftDeleted($staff);
 
     expect(Staff::find($staff->id))->toBeNull()
-        ->and($registration->fresh())->not->toBeNull()
-        ->and($registration->fresh()->registrar_id)->toBe($staff->id)
+        ->and($enrollment->fresh())->not->toBeNull()
+        ->and($enrollment->fresh()->registrar_id)->toBe($staff->id)
         ->and($payment->fresh())->not->toBeNull()
-        ->and($payment->fresh()->registration_id)->toBe($registration->id)
+        ->and($payment->fresh()->payable_type)->toBe('enrollment')
+        ->and($payment->fresh()->payable_id)->toBe($enrollment->id)
         ->and($payment->fresh()->registrar_id)->toBe($staff->id);
 
     $staff->forceDelete();
 
     $this->assertModelMissing($staff);
 
-    expect($registration->fresh())->not->toBeNull()
-        ->and($registration->fresh()->registrar_id)->toBeNull()
+    expect($enrollment->fresh())->not->toBeNull()
+        ->and($enrollment->fresh()->registrar_id)->toBeNull()
         ->and($payment->fresh())->not->toBeNull()
-        ->and($payment->fresh()->registration_id)->toBe($registration->id)
+        ->and($payment->fresh()->payable_type)->toBe('enrollment')
+        ->and($payment->fresh()->payable_id)->toBe($enrollment->id)
         ->and($payment->fresh()->registrar_id)->toBeNull();
 });

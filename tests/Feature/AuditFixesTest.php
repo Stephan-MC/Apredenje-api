@@ -4,8 +4,8 @@ use App\Http\Resources\PaymentResource;
 use App\Models\Admin;
 use App\Models\Batch;
 use App\Models\BatchType;
+use App\Models\Enrollment;
 use App\Models\Payment;
-use App\Models\Registration;
 use App\Models\Session;
 use App\Models\Staff;
 use App\Models\Trainee;
@@ -13,8 +13,6 @@ use App\Models\Trainer;
 use App\Models\Training;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
@@ -193,28 +191,32 @@ describe('batch trainer_id validation', function () {
 });
 
 describe('payment resource and update request', function () {
-    test('payment responses omit training_id, include amount, and update succeeds without training_id', function () {
+    test('payment responses support polymorphic enrollment and trainee payables and update succeeds', function () {
         $superAdmin = Admin::factory()->superAdmin()->create();
-        $registration = Registration::factory()->create(['fee' => 300]);
+        $enrollment = Enrollment::factory()->create(['fee' => 300]);
+        $trainee = Trainee::factory()->create();
 
         Sanctum::actingAs($superAdmin);
 
         $storeRes = $this->postJson($this->apiUrl('/payment'), [
-            'registration_id' => $registration->id,
+            'payable_type' => 'enrollment',
+            'payable_id' => $enrollment->id,
             'amount' => 300,
         ]);
 
         $storeRes->assertCreated()
             ->assertJsonStructure([
                 'id',
-                'registration_id',
+                'payable_type',
+                'payable_id',
                 'registrar_id',
                 'amount',
                 'created_at',
                 'updated_at',
             ])
             ->assertJsonMissingPath('training_id')
-            ->assertJsonPath('registration_id', $registration->id)
+            ->assertJsonPath('payable_type', 'enrollment')
+            ->assertJsonPath('payable_id', $enrollment->id)
             ->assertJsonPath('amount', 300);
 
         $paymentId = $storeRes->json('id');
@@ -230,32 +232,40 @@ describe('payment resource and update request', function () {
             ->assertJsonMissingPath('training_id')
             ->assertJsonPath('amount', 350);
 
-        $payment = Payment::find($paymentId)->load('training');
+        $payment = Payment::find($paymentId)->load('payable.training');
         $withTraining = (new PaymentResource($payment))->toResponse(request())->getData(true);
 
         expect($withTraining)->not->toHaveKey('training_id')
-            ->and($withTraining['training']['id'])->toBe($registration->training_id);
+            ->and($withTraining['training']['id'])->toBe($enrollment->training_id);
+
+        // Polymorphic payment attached directly to a trainee (account registration payment)
+        $traineePaymentRes = $this->postJson($this->apiUrl('/payment'), [
+            'payable_type' => 'trainee',
+            'payable_id' => $trainee->id,
+            'amount' => 50,
+        ]);
+
+        $traineePaymentRes->assertCreated()
+            ->assertJsonPath('payable_type', 'trainee')
+            ->assertJsonPath('payable_id', $trainee->id)
+            ->assertJsonPath('amount', 50);
     });
 });
 
 describe('payment deletion restriction', function () {
-    test('throws AuthorizationException with 409 when deleting registration, trainee, or training directly with payments and enforces restrictOnDelete at database level', function () {
-        $payment = Payment::factory()->create();
-        $registration = $payment->registration;
-        $trainee = $registration->trainee;
-        $training = $registration->training;
+    test('throws AuthorizationException with 409 when deleting enrollment, trainee, or training directly with payments', function () {
+        $enrollment = Enrollment::factory()->create();
+        $payment = Payment::factory()->forEnrollment($enrollment)->create();
+        $trainee = $enrollment->trainee;
+        $training = $enrollment->training;
 
-        expect(fn () => $registration->delete())->toThrow(AuthorizationException::class, 'Cannot delete a registration that has payments');
+        expect(fn () => $enrollment->delete())->toThrow(AuthorizationException::class, 'Cannot delete an enrollment that has payments');
 
         expect(fn () => $trainee->delete())->toThrow(AuthorizationException::class, 'Cannot delete a trainee that already has payments');
 
         expect(fn () => $training->delete())->toThrow(AuthorizationException::class, 'Cannot delete a training that already has payments');
 
-
-        expect(fn () => DB::table('registrations')->where('id', $registration->id)->delete())
-            ->toThrow(QueryException::class);
-
-        $this->assertModelExists($registration);
+        $this->assertModelExists($enrollment);
         $this->assertModelExists($trainee);
         $this->assertModelExists($training);
         $this->assertModelExists($payment);
@@ -263,38 +273,38 @@ describe('payment deletion restriction', function () {
 
     test('returns 409 conflict and preserves payments when deleting a trainee or training with recorded payments', function () {
         $admin = Admin::factory()->create();
-        $payment = Payment::factory()->create();
-        $registration = $payment->registration;
-        $trainee = $registration->trainee;
-        $training = $registration->training;
+        $enrollment = Enrollment::factory()->create();
+        $payment = Payment::factory()->forEnrollment($enrollment)->create();
+        $trainee = $enrollment->trainee;
+        $training = $enrollment->training;
 
         Sanctum::actingAs($admin);
 
         $this->deleteJson($this->apiUrl("/trainee/{$trainee->id}"))
             ->assertConflict()
-            ->assertJsonPath('message', 'Cannot delete a registration that has payments');
+            ->assertJsonPath('message', 'Cannot delete an enrollment that has payments');
 
         $this->deleteJson($this->apiUrl("/training/{$training->id}"))
             ->assertConflict()
-            ->assertJsonPath('message', 'Cannot delete a registration that has payments');
+            ->assertJsonPath('message', 'Cannot delete an enrollment that has payments');
 
         $this->assertModelExists($trainee);
         $this->assertModelExists($training);
-        $this->assertModelExists($registration);
+        $this->assertModelExists($enrollment);
         $this->assertModelExists($payment);
     });
 
-    test('allows deleting registration, trainee, and training when no payments exist', function () {
+    test('allows deleting enrollment, trainee, and training when no payments exist', function () {
         $admin = Admin::factory()->create();
-        $registration = Registration::factory()->create();
+        $enrollment = Enrollment::factory()->create();
         $traineeWithoutPayments = Trainee::factory()->create();
         $trainingWithoutPayments = Training::factory()->create();
 
-        Registration::factory()->for($traineeWithoutPayments, 'trainee')->create();
-        Registration::factory()->for($trainingWithoutPayments, 'training')->create();
+        Enrollment::factory()->for($traineeWithoutPayments, 'trainee')->create();
+        Enrollment::factory()->for($trainingWithoutPayments, 'training')->create();
 
-        $registration->delete();
-        $this->assertModelMissing($registration);
+        $enrollment->delete();
+        $this->assertModelMissing($enrollment);
 
         Sanctum::actingAs($admin);
 

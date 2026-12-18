@@ -21,7 +21,6 @@ Route::middleware('auth:sanctum')->group(function () {
         'staff' => Controllers\StaffController::class,
         'trainer' => Controllers\TrainerController::class,
         'trainee' => Controllers\TraineeController::class,
-        'trainee.registration' => Controllers\TraineeRegistrationController::class,
         'internship' => Controllers\InternshipController::class,
         'training' => Controllers\TrainingController::class,
         'academic-period' => Controllers\AcademicPeriodController::class,
@@ -33,7 +32,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::apiResource('training.quiz', Controllers\QuizController::class)->scoped();
     Route::apiResource('training.trainee', Controllers\TrainingTraineeController::class)->scoped();
+    Route::apiResource('trainee.enrollment', Controllers\TraineeEnrollmentController::class)->scoped();
     Route::apiResource('trainee.payment', Controllers\TraineePaymentController::class)
-        ->only(['index', 'show'])
-        ->scoped();
+        ->only(['index', 'show']);
 });

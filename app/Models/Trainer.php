@@ -33,10 +33,10 @@ class Trainer extends User
     }
 
     /**
-     * @return HasManyThrough<Registration, Training, $this>
+     * @return HasManyThrough<Enrollment, Training, $this>
      */
-    public function registrations(): HasManyThrough
+    public function enrollments(): HasManyThrough
     {
-        return $this->hasManyThrough(Registration::class, Training::class, 'trainer_id', 'training_id');
+        return $this->hasManyThrough(Enrollment::class, Training::class, 'trainer_id', 'training_id');
     }
 }

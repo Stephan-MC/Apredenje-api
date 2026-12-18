@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\AcademicPeriod;
+use App\Models\Enrollment;
 use App\Models\Payment;
 use Illuminate\Auth\Access\Response;
 
@@ -29,7 +30,7 @@ class AcademicPeriodObserver
      */
     public function deleting(AcademicPeriod $academicPeriod): void
     {
-        if (Payment::query()->whereHas('registration', fn ($query) => $query->where('academic_period_id', $academicPeriod->id))->exists()) {
+        if (Payment::query()->whereHasMorph('payable', [Enrollment::class], fn ($query) => $query->where('academic_period_id', $academicPeriod->id))->exists()) {
             Response::deny('Cannot delete an academic period that already has payments.')
                 ->withStatus(409)
                 ->authorize();

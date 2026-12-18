@@ -21,8 +21,8 @@ class Admin extends Staff
         return parent::newQuery()->whereIs('admin');
     }
 
-    public function registrations(): HasMany
+    public function enrollments(): HasMany
     {
-        return $this->hasMany(Registration::class, 'registrar_id');
+        return $this->hasMany(Enrollment::class, 'registrar_id');
     }
 }

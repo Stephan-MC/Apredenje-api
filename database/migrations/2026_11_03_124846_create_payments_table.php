@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\Registration;
 use App\Models\Staff;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -15,9 +14,7 @@ return new class extends Migration
     {
         Schema::create('payments', function (Blueprint $table) {
             $table->ulid('id')->primary();
-            $table->foreignIdFor(Registration::class, 'registration_id')
-                ->constrained()
-                ->restrictOnDelete();
+            $table->ulidMorphs('payable');
             $table->foreignIdFor(Staff::class, 'registrar_id')
                 ->nullable()
                 ->comment('The Person who collected the money and issue a physical receipt to the trainee')

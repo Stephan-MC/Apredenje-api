@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Models\Enrollment;
 use App\Models\Quiz;
-use App\Models\Registration;
 use App\Models\Result;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -20,7 +20,7 @@ class ResultFactory extends Factory
     public function definition(): array
     {
         return [
-            'registration_id' => Registration::factory(),
+            'enrollment_id' => Enrollment::factory(),
             'quiz_id' => Quiz::factory(),
             'mark' => fake()->numberBetween(0, 100),
         ];

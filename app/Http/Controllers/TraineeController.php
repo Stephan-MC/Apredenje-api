@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreTraineeRequest;
 use App\Http\Requests\UpdateTraineeRequest;
 use App\Http\Resources\TraineeResource;
-use App\Models\Registration;
+use App\Models\Enrollment;
 use App\Models\Trainee;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
@@ -63,9 +63,9 @@ class TraineeController extends Controller
     {
         Gate::authorize('delete', $trainee);
 
-        $trainee->registrations()
+        $trainee->enrollments()
             ->withExists('payments')
-            ->each(fn (Registration $registration) => Gate::authorize('delete', $registration));
+            ->each(fn (Enrollment $enrollment) => Gate::authorize('delete', $enrollment));
 
         $trainee->delete();
 

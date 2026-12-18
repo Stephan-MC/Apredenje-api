@@ -3,16 +3,16 @@
 namespace Database\Factories;
 
 use App\Models\AcademicPeriod;
-use App\Models\Registration;
+use App\Models\Enrollment;
 use App\Models\Staff;
 use App\Models\Trainee;
 use App\Models\Training;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<Registration>
+ * @extends Factory<Enrollment>
  */
-class RegistrationFactory extends Factory
+class EnrollmentFactory extends Factory
 {
     /**
      * Define the model's default state.
@@ -36,7 +36,7 @@ class RegistrationFactory extends Factory
     }
 
     /**
-     * Indicate that the registration has no assigned registrar.
+     * Indicate that the enrollment has no assigned registrar.
      */
     public function withoutRegistrar(): static
     {

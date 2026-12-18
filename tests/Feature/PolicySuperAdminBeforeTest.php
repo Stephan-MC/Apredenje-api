@@ -4,10 +4,10 @@ use App\Models\AcademicPeriod;
 use App\Models\Admin;
 use App\Models\Batch;
 use App\Models\BatchType;
+use App\Models\Enrollment;
 use App\Models\Internship;
 use App\Models\Payment;
 use App\Models\Quiz;
-use App\Models\Registration;
 use App\Models\Session;
 use App\Models\Staff;
 use App\Models\Trainee;
@@ -60,29 +60,29 @@ test('grants super-admin pre-authorization across all standard policies while fa
     'Training' => [Training::class, fn () => Training::factory()->create()],
 ]);
 
-test('preserves RegistrationPolicy payment deletion guard while granting super-admin pre-authorization for other abilities', function () {
+test('preserves EnrollmentPolicy payment deletion guard while granting super-admin pre-authorization for other abilities', function () {
     $superAdmin = User::factory()->create();
     $superAdmin->assign('super-admin');
 
-    $registrationWithoutPayments = Registration::factory()->create();
-    $registrationWithPayments = Registration::factory()->create();
-    Payment::factory()->for($registrationWithPayments)->create();
+    $enrollmentWithoutPayments = Enrollment::factory()->create();
+    $enrollmentWithPayments = Enrollment::factory()->create();
+    Payment::factory()->forEnrollment($enrollmentWithPayments)->create();
 
     $gate = Gate::forUser($superAdmin);
 
-    expect($gate->allows('viewAny', Registration::class))->toBeTrue()
-        ->and($gate->allows('view', $registrationWithPayments))->toBeTrue()
-        ->and($gate->allows('create', Registration::class))->toBeTrue()
-        ->and($gate->allows('update', $registrationWithPayments))->toBeTrue()
-        ->and($gate->allows('restore', $registrationWithPayments))->toBeTrue()
-        ->and($gate->allows('delete', $registrationWithoutPayments))->toBeTrue()
-        ->and($gate->allows('forceDelete', $registrationWithoutPayments))->toBeTrue();
+    expect($gate->allows('viewAny', Enrollment::class))->toBeTrue()
+        ->and($gate->allows('view', $enrollmentWithPayments))->toBeTrue()
+        ->and($gate->allows('create', Enrollment::class))->toBeTrue()
+        ->and($gate->allows('update', $enrollmentWithPayments))->toBeTrue()
+        ->and($gate->allows('restore', $enrollmentWithPayments))->toBeTrue()
+        ->and($gate->allows('delete', $enrollmentWithoutPayments))->toBeTrue()
+        ->and($gate->allows('forceDelete', $enrollmentWithoutPayments))->toBeTrue();
 
     foreach (['delete', 'forceDelete'] as $ability) {
-        $response = $gate->inspect($ability, $registrationWithPayments);
+        $response = $gate->inspect($ability, $enrollmentWithPayments);
 
         expect($response->denied())->toBeTrue()
-            ->and($response->message())->toBe('Cannot delete a registration that has payments')
+            ->and($response->message())->toBe('Cannot delete an enrollment that has payments')
             ->and($response->status())->toBe(409);
     }
 });

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
 #[Table('results')]
-#[Fillable('registration_id', 'quiz_id', 'mark')]
+#[Fillable('enrollment_id', 'quiz_id', 'mark')]
 class Result extends Pivot
 {
     /** @use HasFactory<ResultFactory> */
@@ -24,9 +24,9 @@ class Result extends Pivot
         ];
     }
 
-    public function registration(): BelongsTo
+    public function enrollment(): BelongsTo
     {
-        return $this->belongsTo(Registration::class);
+        return $this->belongsTo(Enrollment::class);
     }
 
     public function quiz(): BelongsTo

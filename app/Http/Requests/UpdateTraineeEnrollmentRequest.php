@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Registration;
+use App\Models\Enrollment;
 use App\Models\Trainee;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -11,17 +11,17 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-class UpdateTraineeRegistrationRequest extends FormRequest
+class UpdateTraineeEnrollmentRequest extends FormRequest
 {
     public function authorize(): Response|bool
     {
-        $registration = $this->route('registration');
+        $enrollment = $this->route('enrollment');
 
-        if (! $registration instanceof Registration || ! $this->user()) {
+        if (! $enrollment instanceof Enrollment || ! $this->user()) {
             return false;
         }
 
-        return Gate::forUser($this->user())->inspect('update', $registration);
+        return Gate::forUser($this->user())->inspect('update', $enrollment);
     }
 
     /**
@@ -30,18 +30,18 @@ class UpdateTraineeRegistrationRequest extends FormRequest
     public function rules(): array
     {
         $trainee = $this->route('trainee');
-        $registration = $this->route('registration');
+        $enrollment = $this->route('enrollment');
 
         $traineeId = $trainee instanceof Trainee ? $trainee->id : $trainee;
-        $registrationId = $registration instanceof Registration ? $registration->id : $registration;
+        $enrollmentId = $enrollment instanceof Enrollment ? $enrollment->id : $enrollment;
 
         $effectiveTrainingId = $this->input(
             'training_id',
-            $registration instanceof Registration ? $registration->training_id : null,
+            $enrollment instanceof Enrollment ? $enrollment->training_id : null,
         );
         $effectiveAcademicPeriodId = $this->input(
             'academic_period_id',
-            $registration instanceof Registration ? $registration->academic_period_id : null,
+            $enrollment instanceof Enrollment ? $enrollment->academic_period_id : null,
         );
 
         return [
@@ -50,20 +50,20 @@ class UpdateTraineeRegistrationRequest extends FormRequest
                 'required',
                 'ulid',
                 'exists:trainings,id',
-                Rule::unique('registrations', 'training_id')
+                Rule::unique('enrollments', 'training_id')
                     ->where('trainee_id', $traineeId)
                     ->where('academic_period_id', $effectiveAcademicPeriodId)
-                    ->ignore($registrationId),
+                    ->ignore($enrollmentId),
             ],
             'academic_period_id' => [
                 'sometimes',
                 'required',
                 'ulid',
                 'exists:academic_periods,id',
-                Rule::unique('registrations', 'academic_period_id')
+                Rule::unique('enrollments', 'academic_period_id')
                     ->where('trainee_id', $traineeId)
                     ->where('training_id', $effectiveTrainingId)
-                    ->ignore($registrationId),
+                    ->ignore($enrollmentId),
             ],
             'fee' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'fee_reason' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -81,13 +81,13 @@ class UpdateTraineeRegistrationRequest extends FormRequest
                     return;
                 }
 
-                $registration = $this->route('registration');
+                $enrollment = $this->route('enrollment');
 
-                if (! $registration instanceof Registration) {
+                if (! $enrollment instanceof Enrollment) {
                     return;
                 }
 
-                $totalPaid = round((float) $registration->payments()->sum('amount'), 2);
+                $totalPaid = round((float) $enrollment->payments()->sum('amount'), 2);
                 $submittedFee = round((float) $this->input('fee'), 2);
 
                 if ($submittedFee < $totalPaid) {

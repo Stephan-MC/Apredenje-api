@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\Registration;
+use App\Models\Enrollment;
 use App\Models\Result;
 use Illuminate\Database\Seeder;
 
@@ -13,17 +13,17 @@ class ResultSeeder extends Seeder
      */
     public function run(): void
     {
-        $registrations = Registration::query()->with('training.quizzes')->get();
+        $enrollments = Enrollment::query()->with('training.quizzes')->get();
         $created = 0;
 
-        foreach ($registrations as $registration) {
-            $quizzes = $registration->training?->quizzes
-                ?->where('academic_period_id', $registration->academic_period_id)
+        foreach ($enrollments as $enrollment) {
+            $quizzes = $enrollment->training?->quizzes
+                ?->where('academic_period_id', $enrollment->academic_period_id)
                 ?? collect();
 
             foreach ($quizzes as $quiz) {
                 Result::factory()->create([
-                    'registration_id' => $registration->id,
+                    'enrollment_id' => $enrollment->id,
                     'quiz_id' => $quiz->id,
                     'mark' => fake()->numberBetween(0, $quiz->mark),
                 ]);

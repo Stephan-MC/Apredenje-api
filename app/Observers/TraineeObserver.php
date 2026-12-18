@@ -2,7 +2,6 @@
 
 namespace App\Observers;
 
-use App\Models\Payment;
 use App\Models\Trainee;
 use Illuminate\Auth\Access\Response;
 
@@ -29,7 +28,7 @@ class TraineeObserver
      */
     public function deleting(Trainee $trainee): void
     {
-        if ($trainee->payments()->exists()) {
+        if ($trainee->payments()->exists() || $trainee->registrationPayments()->exists()) {
             Response::deny('Cannot delete a trainee that already has payments')
                 ->withStatus(409)
                 ->authorize();

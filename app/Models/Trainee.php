@@ -24,40 +24,52 @@ class Trainee extends User
     }
 
     /**
-     * @return HasManyThrough<Result, Registration, $this>
+     * @return HasManyThrough<Result, Enrollment, $this>
      */
     public function results(): HasManyThrough
     {
-        return $this->hasManyThrough(Result::class, Registration::class);
+        return $this->hasManyThrough(Result::class, Enrollment::class);
     }
 
     /**
-     * Get the payments for the trainee across all registrations.
+     * Get the registration payments attached directly to the trainee.
      *
-     * @return HasManyThrough<Payment, Registration, $this>
+     * @return HasMany<Payment, $this>
+     */
+    public function registrationPayments(): HasMany
+    {
+        return $this->hasMany(Payment::class, 'payable_id')
+            ->where('payable_type', 'trainee');
+    }
+
+    /**
+     * Get the enrollment payments for the trainee across all enrollments.
+     *
+     * @return HasManyThrough<Payment, Enrollment, $this>
      */
     public function payments(): HasManyThrough
     {
-        return $this->hasManyThrough(Payment::class, Registration::class, 'trainee_id', 'registration_id');
+        return $this->hasManyThrough(Payment::class, Enrollment::class, 'trainee_id', 'payable_id')
+            ->where('payments.payable_type', (new Enrollment)->getMorphClass());
     }
 
     /**
-     * Get the registrations for the trainee.
+     * Get the enrollments for the trainee.
      *
-     * @return HasMany<Registration, $this>
+     * @return HasMany<Enrollment, $this>
      */
-    public function registrations(): HasMany
+    public function enrollments(): HasMany
     {
-        return $this->hasMany(Registration::class, 'trainee_id');
+        return $this->hasMany(Enrollment::class, 'trainee_id');
     }
 
     /**
-     * @return BelongsToMany<Training, $this, Registration>
+     * @return BelongsToMany<Training, $this, Enrollment>
      */
     public function enrolledTrainings(): BelongsToMany
     {
-        return $this->belongsToMany(Training::class, 'registrations', 'trainee_id', 'training_id')
+        return $this->belongsToMany(Training::class, 'enrollments', 'trainee_id', 'training_id')
             ->withPivot(['academic_period_id', 'fee', 'fee_reason', 'registrar_id'])
-            ->using(Registration::class);
+            ->using(Enrollment::class);
     }
 }

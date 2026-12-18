@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StorePaymentRequest;
 use App\Http\Requests\UpdatePaymentRequest;
 use App\Http\Resources\PaymentResource;
+use App\Models\Enrollment;
 use App\Models\Payment;
-use App\Models\Registration;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -21,33 +21,40 @@ class PaymentController extends Controller
     {
         Gate::authorize('viewAny', Payment::class);
 
-        return PaymentResource::collection(Payment::query()->with('training')->paginate());
+        return PaymentResource::collection(Payment::query()->with('payable')->paginate());
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(StorePaymentRequest $request)
+    public function store(StorePaymentRequest $request): PaymentResource
     {
         $attributes = $request->safe()->merge([
             'registrar_id' => $request->user()?->id,
         ]);
 
-        $registration = Registration::with('payments')->find($attributes->str('registration_id'));
-        $paid = $registration->payments->sum('amount');
-        $fee = $registration->fee;
+        if ($attributes->str('payable_type')->toString() === 'enrollment') {
+            $enrollment = Enrollment::with('payments')->findOrFail($attributes->str('payable_id')->toString());
+            $paid = $enrollment->payments->sum('amount');
+            $fee = $enrollment->fee;
 
-        if ($paid >= $fee) {
-            throw ValidationException::withMessages(['amount' => 'The current registration has completed all payments', 'payments' => $registration->payments]);
-        }
+            if ($fee !== null && $paid >= $fee) {
+                throw ValidationException::withMessages([
+                    'amount' => 'The current enrollment has completed all payments',
+                    'payments' => $enrollment->payments,
+                ]);
+            }
 
-        if ($paid + $request->float('amount') > $fee) {
-            throw ValidationException::withMessages(['amount' => 'The current registration is required to pay only '.($fee - $paid).' to complete fees']);
+            if ($fee !== null && $paid + $request->float('amount') > $fee) {
+                throw ValidationException::withMessages([
+                    'amount' => 'The current enrollment is required to pay only '.($fee - $paid).' to complete fees',
+                ]);
+            }
         }
 
         $payment = Payment::create($attributes->toArray());
 
-        return $payment->toResource();
+        return new PaymentResource($payment->load('payable'));
     }
 
     /**
@@ -57,7 +64,7 @@ class PaymentController extends Controller
     {
         Gate::authorize('view', $payment);
 
-        return new PaymentResource($payment);
+        return new PaymentResource($payment->load('payable'));
     }
 
     /**

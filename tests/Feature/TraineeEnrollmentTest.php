@@ -2,8 +2,8 @@
 
 use App\Models\AcademicPeriod;
 use App\Models\Admin;
+use App\Models\Enrollment;
 use App\Models\Payment;
-use App\Models\Registration;
 use App\Models\Staff;
 use App\Models\Trainee;
 use App\Models\Trainer;
@@ -17,8 +17,8 @@ beforeEach(function (): void {
     Mail::fake();
 });
 
-describe('trainee.registration store endpoint', function () {
-    test('registers a trainee for admins and super-admins and defaults fee to training fee', function (Closure $createActor) {
+describe('trainee.enrollment store endpoint', function () {
+    test('enrolls a trainee for admins and super-admins and defaults fee to training fee', function (Closure $createActor) {
         $actor = $createActor();
         $trainee = Trainee::factory()->create();
         $training = Training::factory()->create([
@@ -29,7 +29,7 @@ describe('trainee.registration store endpoint', function () {
 
         Sanctum::actingAs($actor);
 
-        $response = $this->postJson($this->apiUrl("/trainee/{$trainee->id}/registration"), [
+        $response = $this->postJson($this->apiUrl("/trainee/{$trainee->id}/enrollment"), [
             'training_id' => $training->id,
             'academic_period_id' => $periodA->id,
         ]);
@@ -51,10 +51,10 @@ describe('trainee.registration store endpoint', function () {
             ->assertJsonPath('registrar_id', $actor->id)
             ->assertJsonPath('fee', 500);
 
-        $registrationId = $response->json('id');
+        $enrollmentId = $response->json('id');
 
-        $this->assertDatabaseHas('registrations', [
-            'id' => $registrationId,
+        $this->assertDatabaseHas('enrollments', [
+            'id' => $enrollmentId,
             'trainee_id' => $trainee->id,
             'training_id' => $training->id,
             'academic_period_id' => $periodA->id,
@@ -66,7 +66,7 @@ describe('trainee.registration store endpoint', function () {
         expect(Payment::query()->count())->toBe(0);
 
         // Supports overriding fee and fee_reason on a new academic period
-        $overrideResponse = $this->postJson($this->apiUrl("/trainee/{$trainee->id}/registration"), [
+        $overrideResponse = $this->postJson($this->apiUrl("/trainee/{$trainee->id}/enrollment"), [
             'training_id' => $training->id,
             'academic_period_id' => $periodB->id,
             'fee' => 350,
@@ -81,7 +81,7 @@ describe('trainee.registration store endpoint', function () {
         'super-admin' => [fn () => Admin::factory()->superAdmin()->create()],
     ]);
 
-    test('validates required fields and duplicate registrations', function () {
+    test('validates required fields and duplicate enrollments', function () {
         $admin = Admin::factory()->create();
         $trainee = Trainee::factory()->create();
         $training = Training::factory()->create([
@@ -91,28 +91,28 @@ describe('trainee.registration store endpoint', function () {
 
         Sanctum::actingAs($admin);
 
-        $this->postJson($this->apiUrl("/trainee/{$trainee->id}/registration"), [])
+        $this->postJson($this->apiUrl("/trainee/{$trainee->id}/enrollment"), [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['training_id', 'academic_period_id']);
 
-        // First valid registration succeeds
-        $this->postJson($this->apiUrl("/trainee/{$trainee->id}/registration"), [
+        // First valid enrollment succeeds
+        $this->postJson($this->apiUrl("/trainee/{$trainee->id}/enrollment"), [
             'training_id' => $training->id,
             'academic_period_id' => $period->id,
         ])->assertCreated();
 
-        // Duplicate registration for same trainee + training + academic period fails with 422
-        $this->postJson($this->apiUrl("/trainee/{$trainee->id}/registration"), [
+        // Duplicate enrollment for same trainee + training + academic period fails with 422
+        $this->postJson($this->apiUrl("/trainee/{$trainee->id}/enrollment"), [
             'training_id' => $training->id,
             'academic_period_id' => $period->id,
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['training_id']);
 
-        expect(Registration::query()->count())->toBe(1);
+        expect(Enrollment::query()->count())->toBe(1);
     });
 
-    test('enforces authentication and restricts registration creation to admins and super-admins', function () {
+    test('enforces authentication and restricts enrollment creation to admins and super-admins', function () {
         $trainee = Trainee::factory()->create();
         $trainer = Trainer::factory()->create();
         $staff = Staff::factory()->create();
@@ -124,22 +124,22 @@ describe('trainee.registration store endpoint', function () {
             'academic_period_id' => $period->id,
         ];
 
-        $this->postJson($this->apiUrl("/trainee/{$trainee->id}/registration"), $payload)
+        $this->postJson($this->apiUrl("/trainee/{$trainee->id}/enrollment"), $payload)
             ->assertUnauthorized();
 
         foreach ([$trainee, $trainer, $staff] as $forbiddenActor) {
             Sanctum::actingAs($forbiddenActor);
 
-            $this->postJson($this->apiUrl("/trainee/{$trainee->id}/registration"), $payload)
+            $this->postJson($this->apiUrl("/trainee/{$trainee->id}/enrollment"), $payload)
                 ->assertForbidden();
         }
 
-        expect(Registration::query()->count())->toBe(0);
+        expect(Enrollment::query()->count())->toBe(0);
     });
 });
 
-describe('trainee.registration update endpoint', function () {
-    test('updates a trainee registration for admins and super-admins and enforces scoped binding', function (Closure $createActor) {
+describe('trainee.enrollment update endpoint', function () {
+    test('updates a trainee enrollment for admins and super-admins and enforces scoped binding', function (Closure $createActor) {
         $actor = $createActor();
         $trainee = Trainee::factory()->create();
         $otherTrainee = Trainee::factory()->create();
@@ -148,13 +148,13 @@ describe('trainee.registration update endpoint', function () {
         $periodA = AcademicPeriod::factory()->create();
         $periodB = AcademicPeriod::factory()->create();
 
-        $registration = Registration::factory()
+        $enrollment = Enrollment::factory()
             ->for($trainee, 'trainee')
             ->for($trainingA)
             ->for($periodA)
             ->create(['fee' => 500, 'fee_reason' => null]);
 
-        $otherRegistration = Registration::factory()
+        $otherEnrollment = Enrollment::factory()
             ->for($otherTrainee, 'trainee')
             ->for($trainingA)
             ->for($periodA)
@@ -163,19 +163,19 @@ describe('trainee.registration update endpoint', function () {
         Sanctum::actingAs($actor);
 
         // Partial update of fee and fee_reason
-        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/registration/{$registration->id}"), [
+        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$enrollment->id}"), [
             'fee' => 350,
             'fee_reason' => 'Merit discount',
         ])
             ->assertOk()
-            ->assertJsonPath('id', $registration->id)
+            ->assertJsonPath('id', $enrollment->id)
             ->assertJsonPath('fee', 350)
             ->assertJsonPath('fee_reason', 'Merit discount')
             ->assertJsonPath('training_id', $trainingA->id)
             ->assertJsonPath('academic_period_id', $periodA->id);
 
-        // Update training_id and academic_period_id (keeping same registration)
-        $this->putJson($this->apiUrl("/trainee/{$trainee->id}/registration/{$registration->id}"), [
+        // Update training_id and academic_period_id (keeping same enrollment)
+        $this->putJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$enrollment->id}"), [
             'training_id' => $trainingB->id,
             'academic_period_id' => $periodB->id,
         ])
@@ -184,14 +184,14 @@ describe('trainee.registration update endpoint', function () {
             ->assertJsonPath('training.id', $trainingB->id)
             ->assertJsonPath('academic_period_id', $periodB->id);
 
-        expect($registration->fresh())
+        expect($enrollment->fresh())
             ->training_id->toBe($trainingB->id)
             ->academic_period_id->toBe($periodB->id)
             ->fee->toEqual(350)
             ->fee_reason->toBe('Merit discount');
 
-        // Scoped binding returns 404 when registration belongs to a different trainee
-        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/registration/{$otherRegistration->id}"), [
+        // Scoped binding returns 404 when enrollment belongs to a different trainee
+        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$otherEnrollment->id}"), [
             'fee' => 100,
         ])->assertNotFound();
     })->with([
@@ -207,52 +207,52 @@ describe('trainee.registration update endpoint', function () {
         $periodA = AcademicPeriod::factory()->create();
         $periodB = AcademicPeriod::factory()->create();
 
-        $registrationA = Registration::factory()
+        $enrollmentA = Enrollment::factory()
             ->for($trainee, 'trainee')
             ->for($trainingA)
             ->for($periodA)
             ->create(['fee' => 500]);
 
-        Registration::factory()
+        Enrollment::factory()
             ->for($trainee, 'trainee')
             ->for($trainingB)
             ->for($periodA)
             ->create(['fee' => 600]);
 
-        Registration::factory()
+        Enrollment::factory()
             ->for($trainee, 'trainee')
             ->for($trainingA)
             ->for($periodB)
             ->create(['fee' => 500]);
 
-        Payment::factory()->for($registrationA)->create(['amount' => 200]);
-        Payment::factory()->for($registrationA)->create(['amount' => 50]);
+        Payment::factory()->forEnrollment($enrollmentA)->create(['amount' => 200]);
+        Payment::factory()->forEnrollment($enrollmentA)->create(['amount' => 50]);
 
         Sanctum::actingAs($admin);
 
         // Colliding training_id within the same academic period fails with 422
-        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/registration/{$registrationA->id}"), [
+        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$enrollmentA->id}"), [
             'training_id' => $trainingB->id,
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['training_id']);
 
         // Colliding academic_period_id for the same training fails with 422
-        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/registration/{$registrationA->id}"), [
+        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$enrollmentA->id}"), [
             'academic_period_id' => $periodB->id,
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['academic_period_id']);
 
         // Lowering fee below total paid (250) fails with 422
-        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/registration/{$registrationA->id}"), [
+        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$enrollmentA->id}"), [
             'fee' => 200,
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['fee']);
 
         // Setting fee equal to total paid (250) succeeds
-        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/registration/{$registrationA->id}"), [
+        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$enrollmentA->id}"), [
             'fee' => 250,
             'fee_reason' => 'Adjusted to paid amount',
         ])
@@ -260,7 +260,7 @@ describe('trainee.registration update endpoint', function () {
             ->assertJsonPath('fee', 250);
 
         // Invalid values fail with 422
-        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/registration/{$registrationA->id}"), [
+        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$enrollmentA->id}"), [
             'training_id' => 'not-a-ulid',
             'academic_period_id' => 'not-a-ulid',
             'fee' => -10,
@@ -269,25 +269,25 @@ describe('trainee.registration update endpoint', function () {
             ->assertJsonValidationErrors(['training_id', 'academic_period_id', 'fee']);
     });
 
-    test('enforces authentication and restricts registration updates to admins and super-admins', function () {
+    test('enforces authentication and restricts enrollment updates to admins and super-admins', function () {
         $trainee = Trainee::factory()->create();
         $trainer = Trainer::factory()->create();
         $staff = Staff::factory()->create();
         $training = Training::factory()->for($trainer, 'trainer')->create();
-        $registration = Registration::factory()->for($trainee, 'trainee')->for($training)->create(['fee' => 400]);
+        $enrollment = Enrollment::factory()->for($trainee, 'trainee')->for($training)->create(['fee' => 400]);
 
-        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/registration/{$registration->id}"), [
+        $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$enrollment->id}"), [
             'fee' => 300,
         ])->assertUnauthorized();
 
         foreach ([$trainee, $trainer, $staff] as $forbiddenActor) {
             Sanctum::actingAs($forbiddenActor);
 
-            $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/registration/{$registration->id}"), [
+            $this->patchJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$enrollment->id}"), [
                 'fee' => 300,
             ])->assertForbidden();
         }
 
-        expect($registration->fresh()->fee)->toEqual(400);
+        expect($enrollment->fresh()->fee)->toEqual(400);
     });
 });

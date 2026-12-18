@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\Trainee;
 use App\Models\User;
@@ -46,7 +47,17 @@ class PaymentPolicy
             return true;
         }
 
-        return $payment->registration && $payment->registration->trainee_id === $user->id;
+        $payable = $payment->payable;
+
+        if ($payable instanceof Trainee) {
+            return $payable->id === $user->id;
+        }
+
+        if ($payable instanceof Enrollment) {
+            return $payable->trainee_id === $user->id;
+        }
+
+        return false;
     }
 
     /**

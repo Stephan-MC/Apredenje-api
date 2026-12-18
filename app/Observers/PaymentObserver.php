@@ -2,7 +2,9 @@
 
 namespace App\Observers;
 
+use App\Models\Enrollment;
 use App\Models\Payment;
+use App\Models\Trainee;
 use App\Models\User;
 use App\Notifications\PaymentReceivedNotification;
 use Illuminate\Support\Facades\Auth;
@@ -24,20 +26,18 @@ class PaymentObserver
      */
     public function created(Payment $payment): void
     {
-        $registration = $payment->registration;
-        $training = $payment->relationLoaded('training')
-            ? $payment->training
-            : ($registration?->training ?? $payment->training);
+        $payable = $payment->payable;
+        $recipient = null;
 
-        if ($training !== null && ! $payment->relationLoaded('training')) {
-            $payment->setRelation('training', $training);
+        if ($payable instanceof Enrollment) {
+            if ($payable->fee === null && $payable->training !== null) {
+                $payable->update(['fee' => (int) $payable->training->fee]);
+            }
+
+            $recipient = $payable->trainee ?? ($payable->trainee_id ? User::find($payable->trainee_id) : null);
+        } elseif ($payable instanceof Trainee) {
+            $recipient = $payable;
         }
-
-        if ($registration !== null && $registration->fee === null && $training !== null) {
-            $registration->update(['fee' => (int) $training->fee]);
-        }
-
-        $recipient = $registration?->trainee ?? ($registration?->trainee_id ? User::find($registration->trainee_id) : null);
 
         if ($recipient !== null && ! empty($recipient->email)) {
             $recipient->notify(new PaymentReceivedNotification($payment));

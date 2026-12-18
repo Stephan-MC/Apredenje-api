@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreTrainingTraineeRequest;
 use App\Http\Requests\UpdateTrainingTraineeRequest;
 use App\Http\Resources\TraineeResource;
-use App\Models\Registration;
+use App\Models\Enrollment;
 use App\Models\Trainee;
 use App\Models\Training;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,18 +26,18 @@ class TrainingTraineeController extends Controller
      */
     public function index(Request $request, Training $training): AnonymousResourceCollection
     {
-        Gate::authorize('viewAny', [Registration::class, $training]);
+        Gate::authorize('viewAny', [Enrollment::class, $training]);
 
         $request->validate([
             'academic_period_id' => ['sometimes', 'nullable', 'ulid', 'exists:academic_periods,id'],
         ]);
 
         $trainees = Trainee::query()
-            ->whereHas('registrations', function (Builder $query) use ($training, $request): void {
+            ->whereHas('enrollments', function (Builder $query) use ($training, $request): void {
                 $query->where('training_id', $training->id)
                     ->when(
                         $request->input('academic_period_id'),
-                        fn (Builder $registrationQuery, string $academicPeriodId) => $registrationQuery->where('academic_period_id', $academicPeriodId),
+                        fn (Builder $enrollmentQuery, string $academicPeriodId) => $enrollmentQuery->where('academic_period_id', $academicPeriodId),
                     );
             })
             ->paginate();
@@ -50,12 +50,12 @@ class TrainingTraineeController extends Controller
      */
     public function store(StoreTrainingTraineeRequest $request, Training $training): JsonResponse
     {
-        $registration = $training->registrations()->create([
+        $enrollment = $training->enrollments()->create([
             ...$request->validated(),
             'registrar_id' => $request->user()?->id,
         ]);
 
-        $trainee = Trainee::findOrFail($registration->trainee_id);
+        $trainee = Trainee::findOrFail($enrollment->trainee_id);
 
         return (new TraineeResource($trainee))
             ->response()
@@ -67,30 +67,30 @@ class TrainingTraineeController extends Controller
      */
     public function show(Training $training, Trainee $trainee): TraineeResource
     {
-        Gate::authorize('viewAny', [Registration::class, $training]);
+        Gate::authorize('viewAny', [Enrollment::class, $training]);
 
         return new TraineeResource($trainee);
     }
 
     /**
-     * Update the trainee's registration details for the training.
+     * Update the trainee's enrollment details for the training.
      */
     public function update(UpdateTrainingTraineeRequest $request, Training $training, Trainee $trainee): TraineeResource
     {
         $validated = $request->validated();
-        $registrations = $training->registrations()->where('trainee_id', $trainee->id)->get();
+        $enrollments = $training->enrollments()->where('trainee_id', $trainee->id)->get();
 
-        $registration = $this->resolveRegistrationForUpdate($request, $registrations);
+        $enrollment = $this->resolveEnrollmentForUpdate($request, $enrollments);
 
-        Gate::authorize('update', $registration);
+        Gate::authorize('update', $enrollment);
 
         if (
             array_key_exists('academic_period_id', $validated)
-            && $validated['academic_period_id'] !== $registration->academic_period_id
-            && $training->registrations()
+            && $validated['academic_period_id'] !== $enrollment->academic_period_id
+            && $training->enrollments()
                 ->where('trainee_id', $trainee->id)
                 ->where('academic_period_id', $validated['academic_period_id'])
-                ->whereKeyNot($registration->id)
+                ->whereKeyNot($enrollment->id)
                 ->exists()
         ) {
             throw ValidationException::withMessages([
@@ -98,7 +98,7 @@ class TrainingTraineeController extends Controller
             ]);
         }
 
-        $registration->update(Arr::only($validated, ['academic_period_id', 'fee', 'fee_reason']));
+        $enrollment->update(Arr::only($validated, ['academic_period_id', 'fee', 'fee_reason']));
 
         return new TraineeResource($trainee);
     }
@@ -108,13 +108,13 @@ class TrainingTraineeController extends Controller
      */
     public function destroy(Request $request, Training $training, Trainee $trainee): Response
     {
-        Gate::authorize('deleteAny', Registration::class);
+        Gate::authorize('deleteAny', Enrollment::class);
 
         $request->validate([
             'academic_period_id' => ['sometimes', 'nullable', 'ulid', 'exists:academic_periods,id'],
         ]);
 
-        $registrations = $training->registrations()
+        $enrollments = $training->enrollments()
             ->where('trainee_id', $trainee->id)
             ->when(
                 $request->input('academic_period_id'),
@@ -123,45 +123,45 @@ class TrainingTraineeController extends Controller
             ->withExists('payments')
             ->get();
 
-        abort_if($registrations->isEmpty(), Response::HTTP_NOT_FOUND);
+        abort_if($enrollments->isEmpty(), Response::HTTP_NOT_FOUND);
 
-        $registrations->each(fn (Registration $registration) => Gate::authorize('delete', $registration));
+        $enrollments->each(fn (Enrollment $enrollment) => Gate::authorize('delete', $enrollment));
 
-        DB::transaction(function () use ($registrations): void {
-            $registrations->each(fn (Registration $registration) => $registration->delete());
+        DB::transaction(function () use ($enrollments): void {
+            $enrollments->each(fn (Enrollment $enrollment) => $enrollment->delete());
         });
 
         return response()->noContent();
     }
 
     /**
-     * Resolve the specific registration record to update.
+     * Resolve the specific enrollment record to update.
      *
-     * @param  Collection<int, Registration>  $registrations
+     * @param  Collection<int, Enrollment>  $enrollments
      */
-    private function resolveRegistrationForUpdate(UpdateTrainingTraineeRequest $request, Collection $registrations): Registration
+    private function resolveEnrollmentForUpdate(UpdateTrainingTraineeRequest $request, Collection $enrollments): Enrollment
     {
         if ($request->filled('current_academic_period_id')) {
-            $registration = $registrations->firstWhere('academic_period_id', $request->input('current_academic_period_id'));
+            $enrollment = $enrollments->firstWhere('academic_period_id', $request->input('current_academic_period_id'));
 
-            if (! $registration instanceof Registration) {
+            if (! $enrollment instanceof Enrollment) {
                 throw ValidationException::withMessages([
                     'current_academic_period_id' => 'The trainee is not enrolled in this training for the specified academic period.',
                 ]);
             }
 
-            return $registration;
+            return $enrollment;
         }
 
-        if ($registrations->count() === 1) {
-            return $registrations->firstOrFail();
+        if ($enrollments->count() === 1) {
+            return $enrollments->firstOrFail();
         }
 
         if ($request->filled('academic_period_id')) {
-            $registration = $registrations->firstWhere('academic_period_id', $request->input('academic_period_id'));
+            $enrollment = $enrollments->firstWhere('academic_period_id', $request->input('academic_period_id'));
 
-            if ($registration instanceof Registration) {
-                return $registration;
+            if ($enrollment instanceof Enrollment) {
+                return $enrollment;
             }
         }
 

@@ -2,8 +2,8 @@
 
 use App\Models\AcademicPeriod;
 use App\Models\Admin;
+use App\Models\Enrollment;
 use App\Models\Payment;
-use App\Models\Registration;
 use App\Models\Staff;
 use App\Models\Trainee;
 use App\Models\Trainer;
@@ -33,10 +33,10 @@ describe('training.trainee index and show endpoints', function () {
         $enrolledPeriodBOnly = Trainee::factory()->create();
         $enrolledOtherTraining = Trainee::factory()->create();
 
-        Registration::factory()->for($enrolledBothPeriods, 'trainee')->for($training)->for($periodA)->create();
-        Registration::factory()->for($enrolledBothPeriods, 'trainee')->for($training)->for($periodB)->create();
-        Registration::factory()->for($enrolledPeriodBOnly, 'trainee')->for($training)->for($periodB)->create();
-        Registration::factory()->for($enrolledOtherTraining, 'trainee')->for($otherTraining)->for($periodA)->create();
+        Enrollment::factory()->for($enrolledBothPeriods, 'trainee')->for($training)->for($periodA)->create();
+        Enrollment::factory()->for($enrolledBothPeriods, 'trainee')->for($training)->for($periodB)->create();
+        Enrollment::factory()->for($enrolledPeriodBOnly, 'trainee')->for($training)->for($periodB)->create();
+        Enrollment::factory()->for($enrolledOtherTraining, 'trainee')->for($otherTraining)->for($periodA)->create();
 
         $this->getJson($this->apiUrl("/training/{$training->id}/trainees"))->assertUnauthorized();
 
@@ -89,8 +89,8 @@ describe('training.trainee index and show endpoints', function () {
         $unenrolledTrainee = Trainee::factory()->create();
 
         // Enroll the same trainee in both trainings to verify otherTrainer still cannot view via $training.
-        Registration::factory()->for($enrolledTrainee, 'trainee')->for($training)->for($period)->create();
-        Registration::factory()->for($enrolledTrainee, 'trainee')->for($otherTraining)->for($period)->create();
+        Enrollment::factory()->for($enrolledTrainee, 'trainee')->for($training)->for($period)->create();
+        Enrollment::factory()->for($enrolledTrainee, 'trainee')->for($otherTraining)->for($period)->create();
 
         foreach ([$superAdmin, $admin, $ownerTrainer] as $actor) {
             Sanctum::actingAs($actor);
@@ -155,7 +155,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
             ->assertJsonPath('id', $trainee->id)
             ->assertJsonPath('email', $trainee->email);
 
-        $this->assertDatabaseHas('registrations', [
+        $this->assertDatabaseHas('enrollments', [
             'trainee_id' => $trainee->id,
             'training_id' => $training->id,
             'academic_period_id' => $periodA->id,
@@ -182,7 +182,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
             ->assertCreated()
             ->assertJsonPath('id', $trainee->id);
 
-        expect(Registration::query()
+        expect(Enrollment::query()
             ->where('trainee_id', $trainee->id)
             ->where('training_id', $training->id)
             ->count())->toBe(2);
@@ -200,7 +200,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         $trainee = Trainee::factory()->create();
         $unenrolledTrainee = Trainee::factory()->create();
 
-        $enrollmentA = Registration::factory()
+        $enrollmentA = Enrollment::factory()
             ->for($trainee, 'trainee')
             ->for($training)
             ->for($periodA)
@@ -236,7 +236,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
             ->fee_reason->toBe('Scholarship');
 
         // Add second enrollment in periodA to test multi-period disambiguation
-        $enrollmentSecond = Registration::factory()
+        $enrollmentSecond = Enrollment::factory()
             ->for($trainee, 'trainee')
             ->for($training)
             ->for($periodA)
@@ -282,8 +282,8 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         $periodB = AcademicPeriod::factory()->create();
         $trainee = Trainee::factory()->create();
 
-        $enrollmentA = Registration::factory()->for($trainee, 'trainee')->for($training)->for($periodA)->create();
-        $enrollmentB = Registration::factory()->for($trainee, 'trainee')->for($training)->for($periodB)->create();
+        $enrollmentA = Enrollment::factory()->for($trainee, 'trainee')->for($training)->for($periodA)->create();
+        $enrollmentB = Enrollment::factory()->for($trainee, 'trainee')->for($training)->for($periodB)->create();
 
         foreach ([$ownerTrainer, $staff, $trainee] as $forbiddenActor) {
             Sanctum::actingAs($forbiddenActor);
@@ -293,7 +293,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         }
 
         // Attach a payment to enrollmentA
-        Payment::factory()->for($enrollmentA)->create();
+        Payment::factory()->forEnrollment($enrollmentA)->create();
 
         // Both admin and super-admin are blocked with 409 when deleting all enrollments (atomic: enrollmentB is also preserved)
         foreach ([$admin, $superAdmin] as $actor) {
@@ -301,7 +301,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
 
             $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"))
                 ->assertStatus(409)
-                ->assertJsonPath('message', 'Cannot delete a registration that has payments');
+                ->assertJsonPath('message', 'Cannot delete an enrollment that has payments');
 
             $this->assertModelExists($enrollmentA);
             $this->assertModelExists($enrollmentB);
@@ -323,7 +323,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
 
         // A trainee with no payments can be completely unenrolled without deleting the trainee user
         $cleanTrainee = Trainee::factory()->create();
-        $cleanEnrollment = Registration::factory()->for($cleanTrainee, 'trainee')->for($training)->for($periodA)->create();
+        $cleanEnrollment = Enrollment::factory()->for($cleanTrainee, 'trainee')->for($training)->for($periodA)->create();
 
         $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$cleanTrainee->id}"))
             ->assertNoContent();

@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Models\Enrollment;
 use App\Models\Payment;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -35,16 +36,19 @@ class PaymentReceivedNotification extends Notification implements ShouldQueue, S
      */
     public function toMail(object $notifiable): MailMessage
     {
-        $trainingTitle = $this->payment->training?->title ?? 'Training';
-        $fee = $this->payment->amount ?? $this->payment->registration?->fee ?? $this->payment->training?->fee;
+        $payable = $this->payment->payable;
+        $subjectLabel = $payable instanceof Enrollment
+            ? ($payable->training?->title ?? 'Training')
+            : 'Account Registration';
+        $amount = $this->payment->amount;
 
         $mail = (new MailMessage)
-            ->subject("Payment Receipt - {$trainingTitle}")
-            ->line("We have received your payment for {$trainingTitle}.")
+            ->subject("Payment Receipt - {$subjectLabel}")
+            ->line("We have received your payment for {$subjectLabel}.")
             ->line("Receipt ID: {$this->payment->id}");
 
-        if ($fee !== null) {
-            $mail->line("Amount: {$fee}");
+        if ($amount !== null) {
+            $mail->line("Amount: {$amount}");
         }
 
         return $mail->line('Thank you for your payment!');
@@ -57,10 +61,13 @@ class PaymentReceivedNotification extends Notification implements ShouldQueue, S
      */
     public function toArray(object $notifiable): array
     {
+        $payable = $this->payment->payable;
+
         return [
             'payment_id' => $this->payment->id,
-            'registration_id' => $this->payment->registration_id,
-            'training_id' => $this->payment->training?->id,
+            'payable_type' => $this->payment->payable_type,
+            'payable_id' => $this->payment->payable_id,
+            'training_id' => $payable instanceof Enrollment ? $payable->training_id : null,
         ];
     }
 }

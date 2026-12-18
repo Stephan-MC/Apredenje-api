@@ -2,8 +2,12 @@
 
 namespace App\Providers;
 
+use App\Models\Enrollment;
+use App\Models\Trainee;
 use App\Routing\ApredenjeResourceRegistrar;
+use Dedoc\Scramble\Scramble;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Routing\ResourceRegistrar;
 use Illuminate\Support\Facades\Schema;
@@ -26,11 +30,16 @@ class AppServiceProvider extends ServiceProvider
     {
         Schema::morphUsingUlids();
 
+        Relation::morphMap([
+            'trainee' => Trainee::class,
+            'enrollment' => Enrollment::class,
+        ]);
+
         JsonResource::withoutWrapping();
 
-        \Dedoc\Scramble\Scramble::configure()->useConfig([
+        Scramble::configure()->useConfig([
             'api_path' => '',
-            'api_domain' => 'api.' . config('app.domain')
+            'api_domain' => 'api.'.config('app.domain'),
         ]);
 
         ResetPassword::createUrlUsing(function (object $notifiable, string $token): string {

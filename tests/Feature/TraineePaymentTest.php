@@ -2,8 +2,8 @@
 
 use App\Models\AcademicPeriod;
 use App\Models\Admin;
+use App\Models\Enrollment;
 use App\Models\Payment;
-use App\Models\Registration;
 use App\Models\Staff;
 use App\Models\Trainee;
 use App\Models\Trainer;
@@ -16,7 +16,7 @@ beforeEach(function (): void {
 });
 
 describe('trainee.payment nested resource', function () {
-    test('lists a trainee payments grouped by training for admins, super-admins, and the trainee themselves', function () {
+    test('lists a trainee enrollment payments grouped by training for admins, super-admins, and the trainee themselves', function () {
         $superAdmin = Admin::factory()->superAdmin()->create();
         $admin = Admin::factory()->create();
         $trainer = Trainer::factory()->create();
@@ -31,27 +31,30 @@ describe('trainee.payment nested resource', function () {
         $betaTraining = Training::factory()->for($trainer, 'trainer')->create(['title' => 'Beta Course']);
         $unpaidTraining = Training::factory()->for($trainer, 'trainer')->create(['title' => 'Unpaid Course']);
 
-        // Two registrations for the same training across different periods, both paid
-        $alphaRegA = Registration::factory()->for($trainee, 'trainee')->for($alphaTraining)->for($periodA)->create(['fee' => 300]);
-        $alphaRegB = Registration::factory()->for($trainee, 'trainee')->for($alphaTraining)->for($periodB)->create(['fee' => 300]);
+        // Two enrollments for the same training across different periods, both paid
+        $alphaEnrollA = Enrollment::factory()->for($trainee, 'trainee')->for($alphaTraining)->for($periodA)->create(['fee' => 300]);
+        $alphaEnrollB = Enrollment::factory()->for($trainee, 'trainee')->for($alphaTraining)->for($periodB)->create(['fee' => 300]);
 
-        $alphaPayment1 = Payment::factory()->for($alphaRegA)->create(['amount' => 120]);
-        $alphaPayment2 = Payment::factory()->for($alphaRegB)->create(['amount' => 180]);
+        $alphaPayment1 = Payment::factory()->forEnrollment($alphaEnrollA)->create(['amount' => 120]);
+        $alphaPayment2 = Payment::factory()->forEnrollment($alphaEnrollB)->create(['amount' => 180]);
 
         // Soft-deleted payment should be excluded
-        $deletedPayment = Payment::factory()->for($alphaRegA)->create(['amount' => 50]);
+        $deletedPayment = Payment::factory()->forEnrollment($alphaEnrollA)->create(['amount' => 50]);
         $deletedPayment->delete();
 
-        // Single payment on betaTraining
-        $betaReg = Registration::factory()->for($trainee, 'trainee')->for($betaTraining)->for($periodA)->create(['fee' => 250]);
-        $betaPayment = Payment::factory()->for($betaReg)->create(['amount' => 250]);
+        // Direct trainee registration payment should not appear in training groups
+        Payment::factory()->forTrainee($trainee)->create(['amount' => 25]);
 
-        // Registration with no payments should not appear in groups
-        Registration::factory()->for($trainee, 'trainee')->for($unpaidTraining)->for($periodA)->create(['fee' => 200]);
+        // Single payment on betaTraining
+        $betaEnroll = Enrollment::factory()->for($trainee, 'trainee')->for($betaTraining)->for($periodA)->create(['fee' => 250]);
+        $betaPayment = Payment::factory()->forEnrollment($betaEnroll)->create(['amount' => 250]);
+
+        // Enrollment with no payments should not appear in groups
+        Enrollment::factory()->for($trainee, 'trainee')->for($unpaidTraining)->for($periodA)->create(['fee' => 200]);
 
         // Another trainee's payment on alphaTraining must not leak into $trainee's groups
-        $otherReg = Registration::factory()->for($otherTrainee, 'trainee')->for($alphaTraining)->for($periodA)->create(['fee' => 300]);
-        Payment::factory()->for($otherReg)->create(['amount' => 300]);
+        $otherEnroll = Enrollment::factory()->for($otherTrainee, 'trainee')->for($alphaTraining)->for($periodA)->create(['fee' => 300]);
+        Payment::factory()->forEnrollment($otherEnroll)->create(['amount' => 300]);
 
         $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payments"))->assertUnauthorized();
 
@@ -67,7 +70,7 @@ describe('trainee.payment nested resource', function () {
                             'total_paid',
                             'payments_count',
                             'payments' => [
-                                '*' => ['id', 'registration_id', 'registrar_id', 'amount', 'registration'],
+                                '*' => ['id', 'payable_type', 'payable_id', 'registrar_id', 'amount', 'payable'],
                             ],
                         ],
                     ],
@@ -119,7 +122,7 @@ describe('trainee.payment nested resource', function () {
         }
     });
 
-    test('shows a single payment scoped to the trainee for admins, super-admins, and the trainee themselves', function () {
+    test('shows a single enrollment or registration payment scoped to the trainee', function () {
         $superAdmin = Admin::factory()->superAdmin()->create();
         $admin = Admin::factory()->create();
         $trainer = Trainer::factory()->create();
@@ -128,25 +131,33 @@ describe('trainee.payment nested resource', function () {
         $otherTrainee = Trainee::factory()->create();
 
         $training = Training::factory()->for($trainer, 'trainer')->create();
-        $registration = Registration::factory()->for($trainee, 'trainee')->for($training)->create();
-        $payment = Payment::factory()->for($registration)->create(['amount' => 175]);
+        $enrollment = Enrollment::factory()->for($trainee, 'trainee')->for($training)->create();
+        $enrollmentPayment = Payment::factory()->forEnrollment($enrollment)->create(['amount' => 175]);
+        $registrationPayment = Payment::factory()->forTrainee($trainee)->create(['amount' => 30]);
 
-        $deletedPayment = Payment::factory()->for($registration)->create(['amount' => 50]);
+        $deletedPayment = Payment::factory()->forEnrollment($enrollment)->create(['amount' => 50]);
         $deletedPayment->delete();
 
-        $otherRegistration = Registration::factory()->for($otherTrainee, 'trainee')->for($training)->create();
-        $otherPayment = Payment::factory()->for($otherRegistration)->create(['amount' => 200]);
+        $otherEnrollment = Enrollment::factory()->for($otherTrainee, 'trainee')->for($training)->create();
+        $otherPayment = Payment::factory()->forEnrollment($otherEnrollment)->create(['amount' => 200]);
 
         foreach ([$superAdmin, $admin, $trainee] as $actor) {
             Sanctum::actingAs($actor);
 
-            $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$payment->id}"))
+            $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$enrollmentPayment->id}"))
                 ->assertOk()
-                ->assertJsonPath('id', $payment->id)
-                ->assertJsonPath('registration_id', $registration->id)
+                ->assertJsonPath('id', $enrollmentPayment->id)
+                ->assertJsonPath('payable_type', 'enrollment')
+                ->assertJsonPath('payable_id', $enrollment->id)
                 ->assertJsonPath('training.id', $training->id);
 
-            // Payment belonging to another trainee or soft-deleted returns 404 via scoped binding
+            $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$registrationPayment->id}"))
+                ->assertOk()
+                ->assertJsonPath('id', $registrationPayment->id)
+                ->assertJsonPath('payable_type', 'trainee')
+                ->assertJsonPath('payable_id', $trainee->id);
+
+            // Payment belonging to another trainee or soft-deleted returns 404
             $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$otherPayment->id}"))
                 ->assertNotFound();
 
@@ -157,7 +168,7 @@ describe('trainee.payment nested resource', function () {
         foreach ([$otherTrainee, $trainer, $staff] as $forbiddenActor) {
             Sanctum::actingAs($forbiddenActor);
 
-            $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$payment->id}"))
+            $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$enrollmentPayment->id}"))
                 ->assertForbidden();
         }
     });
@@ -165,13 +176,14 @@ describe('trainee.payment nested resource', function () {
     test('does not expose store, update, or destroy routes on trainee.payment', function () {
         $admin = Admin::factory()->create();
         $trainee = Trainee::factory()->create();
-        $registration = Registration::factory()->for($trainee, 'trainee')->create();
-        $payment = Payment::factory()->for($registration)->create();
+        $enrollment = Enrollment::factory()->for($trainee, 'trainee')->create();
+        $payment = Payment::factory()->forEnrollment($enrollment)->create();
 
         Sanctum::actingAs($admin);
 
         $this->postJson($this->apiUrl("/trainee/{$trainee->id}/payment"), [
-            'registration_id' => $registration->id,
+            'payable_type' => 'enrollment',
+            'payable_id' => $enrollment->id,
             'amount' => 100,
         ])->assertNotFound();
 
