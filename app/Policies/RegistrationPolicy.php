@@ -77,16 +77,17 @@ class RegistrationPolicy
      */
     public function delete(User $user, Registration $registration): bool|Response
     {
-        if (! ($user->isAn('admin') || $user->isA('super-admin'))) {
-            return false;
-        }
-
-        if ($this->hasPayments($registration)) {
+        if ($registration->payments()->exists()) {
             return Response::deny('Cannot delete a registration that has payments')
                 ->withStatus(409);
         }
 
-        return true;
+        if ($user->isAn('admin', 'super-admin')) {
+            return true;
+        }
+
+
+        return false;
     }
 
     /**
