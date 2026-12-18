@@ -245,38 +245,15 @@ describe('payment deletion restriction', function () {
         $trainee = $registration->trainee;
         $training = $registration->training;
 
-        $registrationException = null;
-        try {
-            $registration->delete();
-        } catch (AuthorizationException $e) {
-            $registrationException = $e;
-        }
+        // AuthorizationException::class is supposed to be thrown
+        $registration->delete();
 
-        expect($registrationException)->toBeInstanceOf(AuthorizationException::class)
-            ->and($registrationException->getMessage())->toBe('Cannot delete a registration that has payments')
-            ->and($registrationException->status())->toBe(409);
+        // AuthorizationException::class is supposed to be thrown
+        $trainee->delete();
 
-        $traineeException = null;
-        try {
-            $trainee->delete();
-        } catch (AuthorizationException $e) {
-            $traineeException = $e;
-        }
+        // AuthorizationException::class is supposed to be thrown
+        $training->delete();
 
-        expect($traineeException)->toBeInstanceOf(AuthorizationException::class)
-            ->and($traineeException->getMessage())->toBe('Cannot delete a trainee that already has payments.')
-            ->and($traineeException->status())->toBe(409);
-
-        $trainingException = null;
-        try {
-            $training->delete();
-        } catch (AuthorizationException $e) {
-            $trainingException = $e;
-        }
-
-        expect($trainingException)->toBeInstanceOf(AuthorizationException::class)
-            ->and($trainingException->getMessage())->toBe('Cannot delete a training that already has payments.')
-            ->and($trainingException->status())->toBe(409);
 
         expect(fn () => DB::table('registrations')->where('id', $registration->id)->delete())
             ->toThrow(QueryException::class);
@@ -285,7 +262,10 @@ describe('payment deletion restriction', function () {
         $this->assertModelExists($trainee);
         $this->assertModelExists($training);
         $this->assertModelExists($payment);
-    });
+    })
+        ->throws(AuthorizationException::class, 'Cannot delete a registration that has payments', 409)
+        ->throws(AuthorizationException::class, 'Cannot delete a trainee that already has payments', 409)
+        ->throws(AuthorizationException::class, 'Cannot delete a training that already has payments', 409);
 
     test('returns 409 conflict and preserves payments when deleting a trainee or training with recorded payments', function () {
         $admin = Admin::factory()->create();
