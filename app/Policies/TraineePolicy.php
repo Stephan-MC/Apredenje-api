@@ -33,7 +33,11 @@ class TraineePolicy
      */
     public function view(User $user, Trainee $trainee): bool|Response
     {
-        if ($user->isAn('admin') || $user->id === $trainee->id) return true;
+        if ($user->isAn('admin')) {
+            return true;
+        }
+
+        if ($user->id === $trainee->id) return true;
 
         if ($user->isA('trainer')) {
             return $trainee->enrolledTrainings()
