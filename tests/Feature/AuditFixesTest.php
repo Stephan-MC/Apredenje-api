@@ -245,14 +245,11 @@ describe('payment deletion restriction', function () {
         $trainee = $registration->trainee;
         $training = $registration->training;
 
-        // AuthorizationException::class is supposed to be thrown
-        $registration->delete();
+        expect(fn () => $registration->delete())->toThrow(AuthorizationException::class, 'Cannot delete a registration that has payments');
 
-        // AuthorizationException::class is supposed to be thrown
-        $trainee->delete();
+        expect(fn () => $trainee->delete())->toThrow(AuthorizationException::class, 'Cannot delete a trainee that already has payments');
 
-        // AuthorizationException::class is supposed to be thrown
-        $training->delete();
+        expect(fn () => $training->delete())->toThrow(AuthorizationException::class, 'Cannot delete a training that already has payments');
 
 
         expect(fn () => DB::table('registrations')->where('id', $registration->id)->delete())
@@ -262,10 +259,7 @@ describe('payment deletion restriction', function () {
         $this->assertModelExists($trainee);
         $this->assertModelExists($training);
         $this->assertModelExists($payment);
-    })
-        ->throws(AuthorizationException::class, 'Cannot delete a registration that has payments', 409)
-        ->throws(AuthorizationException::class, 'Cannot delete a trainee that already has payments', 409)
-        ->throws(AuthorizationException::class, 'Cannot delete a training that already has payments', 409);
+    });
 
     test('returns 409 conflict and preserves payments when deleting a trainee or training with recorded payments', function () {
         $admin = Admin::factory()->create();
