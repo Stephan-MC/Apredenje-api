@@ -28,16 +28,17 @@ class UpdateTraineeRequest extends FormRequest
             'last_name' => ['sometimes', 'required', 'string', 'max:255'],
             'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($traineeId)],
             'current_password' => [
-                'sometimes',
-                Rule::excludeIf( fn (): bool => $this->user()->isA('super-admin', 'admin')),
+                Rule::excludeIf( fn (): bool => $this->user()->isA('super-admin', 'admin') || blank($this->input('current_password'))),
+                'required',
                 'required_with_all:password,password_confirmation',
                 'current_password',
             ],
             'password' => [
-                'sometimes',
+                Rule::excludeIf(fn () => blank($this->input('current_password'))),
+                'required',
                 'string',
                 'min:8',
-                'confirmed',
+                Rule::when(blank($this->input('current_password')), 'confirmed'),
                 'required_with:current_password'
             ],
             'password_confirmation' => ['same:password']
