@@ -71,7 +71,7 @@ class StaffPolicy
             return false;
         }
 
-        if ($user->isAn('admin')) {
+        if ($user->isAn('admin') && $staff->isNotAn('admin', 'super-admin')) {
             return true;
         }
 
