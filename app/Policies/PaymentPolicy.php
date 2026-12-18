@@ -15,7 +15,7 @@ class PaymentPolicy
     public function before(User $user, string $ability): ?bool
     {
         if ($user->isA('super-admin')) {
-            if ($ability === 'force-delete') {
+            if ($ability === 'forceDelete') {
                 return null;
             }
 
