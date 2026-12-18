@@ -10,6 +10,7 @@ Route::post('/forgot-password', [Controllers\AuthController::class, 'forgotPassw
 Route::post('/reset-password', [Controllers\AuthController::class, 'resetPassword'])->name('password.store')->middleware('throttle:6,1');
 
 Route::middleware('auth:sanctum')->group(function () {
+    // \Auth::login(\App\Models\Admin::first());
     Route::post('/logout', [Controllers\AuthController::class, 'logout'])->name('logout');
 
     Route::get('/user', function (Request $request) {
@@ -32,4 +33,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::apiResource('training.quiz', Controllers\QuizController::class)->scoped();
     Route::apiResource('training.trainee', Controllers\TrainingTraineeController::class)->scoped();
+    Route::apiResource('trainee.payment', Controllers\TraineePaymentController::class)
+        ->only(['index', 'show'])
+        ->scoped();
 });

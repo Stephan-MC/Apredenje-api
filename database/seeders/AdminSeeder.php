@@ -12,19 +12,19 @@ class AdminSeeder extends Seeder
      */
     public function run(): void
     {
-        if (! Admin::query()->where('email', 'superadmin@apredenje.test')->exists()) {
+        if (! Admin::query()->where('email', 'superadmin@' . config('app.domain'))->exists()) {
             Admin::factory()->superAdmin()->create([
                 'first_name' => 'Super',
                 'last_name' => 'Admin',
-                'email' => 'superadmin@apredenje.test',
+                'email' => 'superadmin@' . config('app.domain'),
             ]);
         }
 
-        if (! Admin::query()->where('email', 'admin@apredenje.test')->exists()) {
+        if (! Admin::query()->where('email', 'admin@' . config('app.domain'))->exists()) {
             Admin::factory()->create([
                 'first_name' => 'System',
                 'last_name' => 'Admin',
-                'email' => 'admin@apredenje.test',
+                'email' => 'admin@' . config('app.domain'),
             ]);
         }
 

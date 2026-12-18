@@ -22,7 +22,7 @@ class TrainingResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->resource->id,
+            'id' => $this->id,
             'title' => $this->resource->title,
             'code' => $this->resource->code,
             'trainer_id' => $this->resource->trainer_id,

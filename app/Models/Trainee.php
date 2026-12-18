@@ -32,6 +32,16 @@ class Trainee extends User
     }
 
     /**
+     * Get the payments for the trainee across all registrations.
+     *
+     * @return HasManyThrough<Payment, Registration, $this>
+     */
+    public function payments(): HasManyThrough
+    {
+        return $this->hasManyThrough(Payment::class, Registration::class, 'trainee_id', 'registration_id');
+    }
+
+    /**
      * Get the registrations for the trainee.
      *
      * @return HasMany<Registration, $this>

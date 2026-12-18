@@ -36,11 +36,11 @@ class TrainingController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Training $training): TrainingResource
+    public function show(Training $training)
     {
         Gate::authorize('view', $training);
 
-        return new TrainingResource($training);
+        return $training;
     }
 
     /**

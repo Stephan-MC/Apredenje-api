@@ -1,7 +1,3 @@
-{
-	frankenphp
-}
-
 *.apredenje.localhost, apredenje.localhost {
 	tls internal
 

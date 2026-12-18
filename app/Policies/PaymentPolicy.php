@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Payment;
+use App\Models\Trainee;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
@@ -14,6 +15,10 @@ class PaymentPolicy
     public function before(User $user, string $ability): ?bool
     {
         if ($user->isA('super-admin')) {
+            if ($ability === 'force-delete') {
+                return null;
+            }
+
             return true;
         }
 
@@ -23,9 +28,13 @@ class PaymentPolicy
     /**
      * Determine whether the user can view any models.
      */
-    public function viewAny(User $user): bool
+    public function viewAny(User $user, ?Trainee $trainee = null): bool
     {
-        return $user->isAn('admin');
+        if ($user->isAn('admin')) {
+            return true;
+        }
+
+        return $trainee !== null && $user->id === $trainee->id;
     }
 
     /**

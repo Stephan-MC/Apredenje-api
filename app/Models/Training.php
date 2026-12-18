@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 #[ObservedBy(TrainingObserver::class)]
 #[Fillable('title', 'code', 'trainer_id', 'fee')]
@@ -57,5 +58,15 @@ class Training extends Model
             ->withPivot(['id', 'academic_period_id', 'fee', 'fee_reason', 'registrar_id'])
             ->withTimestamps()
             ->using(Registration::class);
+    }
+
+    /**
+     * Get the payments made for registrations in the training.
+     *
+     * @return HasManyThrough<Payment, Registration, $this>
+     */
+    public function payments(): HasManyThrough
+    {
+        return $this->hasManyThrough(Payment::class, Registration::class, 'training_id', 'registration_id');
     }
 }
