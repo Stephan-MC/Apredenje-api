@@ -24,7 +24,6 @@ class StoreTrainingRequest extends FormRequest
             'code' => ['required', 'string', 'max:50', 'unique:trainings,code'],
             'trainer_id' => ['nullable', 'string', new TrainerExists],
             'fee' => ['required', 'numeric', 'min:0'],
-            'registration_fee' => ['sometimes', 'numeric', 'min:0'],
         ];
     }
 }

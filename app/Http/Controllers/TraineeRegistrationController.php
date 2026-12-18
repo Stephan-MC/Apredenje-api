@@ -8,7 +8,6 @@ use App\Http\Resources\RegistrationResource;
 use App\Models\Registration;
 use App\Models\Trainee;
 use App\Models\Training;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class TraineeRegistrationController extends Controller
@@ -33,24 +32,13 @@ class TraineeRegistrationController extends Controller
         $validated = $request->validated();
         $training = Training::findOrFail($validated['training_id']);
 
-        $registration = DB::transaction(function () use ($request, $trainee, $training, $validated): Registration {
-            $registration = $trainee->registrations()->create([
-                'training_id' => $training->id,
-                'academic_period_id' => $validated['academic_period_id'],
-                'registrar_id' => $request->user()?->id,
-                'fee' => $validated['fee'] ?? $training->fee,
-                'fee_reason' => $validated['fee_reason'] ?? null,
-            ]);
-
-            if (round((float) $validated['registration_fee'], 2) > 0) {
-                $registration->payments()->create([
-                    'registrar_id' => $request->user()?->id,
-                    'amount' => $validated['registration_fee'],
-                ]);
-            }
-
-            return $registration;
-        });
+        $registration = $trainee->registrations()->create([
+            'training_id' => $training->id,
+            'academic_period_id' => $validated['academic_period_id'],
+            'registrar_id' => $request->user()?->id,
+            'fee' => $validated['fee'] ?? $training->fee,
+            'fee_reason' => $validated['fee_reason'] ?? null,
+        ]);
 
         return new RegistrationResource($registration->load('training'));
     }

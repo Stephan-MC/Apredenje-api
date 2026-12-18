@@ -31,7 +31,6 @@ return new class extends Migration
                 ->cascadeOnUpdate()
                 ->nullOnDelete();
             $table->decimal('fee', 12, 2);
-            $table->decimal('registration_fee', 12, 2)->default(0);
             $table->timestamps();
         });
     }
