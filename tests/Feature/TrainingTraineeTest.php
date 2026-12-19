@@ -3,7 +3,6 @@
 use App\Models\AcademicPeriod;
 use App\Models\Admin;
 use App\Models\Enrollment;
-use App\Models\Payment;
 use App\Models\Staff;
 use App\Models\Trainee;
 use App\Models\Trainer;
@@ -188,7 +187,7 @@ describe('training.trainee store, update, and destroy endpoints', function () {
             ->count())->toBe(2);
     });
 
-    test('does not expose update route on training.trainee', function () {
+    test('does not expose update or destroy routes on training.trainee', function () {
         $admin = Admin::factory()->create();
         $training = Training::factory()->create();
         $trainee = Trainee::factory()->create();
@@ -203,69 +202,8 @@ describe('training.trainee store, update, and destroy endpoints', function () {
         $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"), [
             'fee' => 150,
         ])->assertMethodNotAllowed();
-    });
 
-    test('unenrolls a trainee without payments, supports academic_period_id scoping, and blocks deletion with 409 when payments exist', function () {
-        $superAdmin = Admin::factory()->superAdmin()->create();
-        $admin = Admin::factory()->create();
-        $ownerTrainer = Trainer::factory()->create();
-        $staff = Staff::factory()->create();
-
-        $training = Training::factory()->for($ownerTrainer, 'trainer')->create();
-        $periodA = AcademicPeriod::factory()->create();
-        $periodB = AcademicPeriod::factory()->create();
-        $trainee = Trainee::factory()->create();
-
-        $enrollmentA = Enrollment::factory()->for($trainee, 'trainee')->for($training)->for($periodA)->create();
-        $enrollmentB = Enrollment::factory()->for($trainee, 'trainee')->for($training)->for($periodB)->create();
-
-        foreach ([$ownerTrainer, $staff, $trainee] as $forbiddenActor) {
-            Sanctum::actingAs($forbiddenActor);
-
-            $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}?academic_period_id=not-a-ulid"))
-                ->assertForbidden();
-        }
-
-        // Attach a payment to enrollmentA
-        Payment::factory()->forEnrollment($enrollmentA)->create();
-
-        // Both admin and super-admin are blocked with 409 when deleting all enrollments (atomic: enrollmentB is also preserved)
-        foreach ([$admin, $superAdmin] as $actor) {
-            Sanctum::actingAs($actor);
-
-            $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"))
-                ->assertStatus(409)
-                ->assertJsonPath('message', 'Cannot delete an enrollment that has payments');
-
-            $this->assertModelExists($enrollmentA);
-            $this->assertModelExists($enrollmentB);
-        }
-
-        // Deleting only periodB (which has no payments) succeeds while leaving periodA and the trainee intact
-        Sanctum::actingAs($admin);
-
-        $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}?academic_period_id={$periodB->id}"))
-            ->assertNoContent();
-
-        $this->assertModelMissing($enrollmentB);
-        $this->assertModelExists($enrollmentA);
-        $this->assertModelExists($trainee);
-
-        // Deleting periodB again returns 404
-        $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}?academic_period_id={$periodB->id}"))
-            ->assertNotFound();
-
-        // A trainee with no payments can be completely unenrolled without deleting the trainee user
-        $cleanTrainee = Trainee::factory()->create();
-        $cleanEnrollment = Enrollment::factory()->for($cleanTrainee, 'trainee')->for($training)->for($periodA)->create();
-
-        $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$cleanTrainee->id}"))
-            ->assertNoContent();
-
-        $this->assertModelMissing($cleanEnrollment);
-        $this->assertModelExists($cleanTrainee);
-
-        $this->getJson($this->apiUrl("/training/{$training->id}/trainee/{$cleanTrainee->id}"))
-            ->assertNotFound();
+        $this->deleteJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"))
+            ->assertMethodNotAllowed();
     });
 });

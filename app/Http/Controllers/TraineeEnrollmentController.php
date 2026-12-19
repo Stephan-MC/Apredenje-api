@@ -8,6 +8,7 @@ use App\Http\Resources\EnrollmentResource;
 use App\Models\Enrollment;
 use App\Models\Trainee;
 use App\Models\Training;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 
 class TraineeEnrollmentController extends Controller
@@ -61,5 +62,17 @@ class TraineeEnrollmentController extends Controller
         $enrollment->update($request->validated());
 
         return new EnrollmentResource($enrollment->load('training'));
+    }
+
+    /**
+     * Unenroll a trainee by deleting the specified enrollment.
+     */
+    public function destroy(Trainee $trainee, Enrollment $enrollment): Response
+    {
+        Gate::authorize('delete', $enrollment);
+
+        $enrollment->delete();
+
+        return response()->noContent();
     }
 }

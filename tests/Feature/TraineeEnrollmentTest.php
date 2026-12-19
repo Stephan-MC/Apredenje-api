@@ -291,3 +291,57 @@ describe('trainee.enrollment update endpoint', function () {
         expect($enrollment->fresh()->fee)->toEqual(400);
     });
 });
+
+describe('trainee.enrollment destroy endpoint', function () {
+    test('unenrolls a trainee without payments, enforces scoped binding, and blocks deletion with 409 when payments exist', function () {
+        $superAdmin = Admin::factory()->superAdmin()->create();
+        $admin = Admin::factory()->create();
+        $ownerTrainer = Trainer::factory()->create();
+        $staff = Staff::factory()->create();
+
+        $training = Training::factory()->for($ownerTrainer, 'trainer')->create();
+        $trainee = Trainee::factory()->create();
+        $otherTrainee = Trainee::factory()->create();
+
+        $paidEnrollment = Enrollment::factory()->for($trainee, 'trainee')->for($training)->create();
+        Payment::factory()->forEnrollment($paidEnrollment)->create();
+
+        $unpaidEnrollment = Enrollment::factory()->for($trainee, 'trainee')->for($training)->create();
+        $otherEnrollment = Enrollment::factory()->for($otherTrainee, 'trainee')->for($training)->create();
+
+        $this->deleteJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$unpaidEnrollment->id}"))
+            ->assertUnauthorized();
+
+        foreach ([$ownerTrainer, $staff, $trainee] as $forbiddenActor) {
+            Sanctum::actingAs($forbiddenActor);
+
+            $this->deleteJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$unpaidEnrollment->id}"))
+                ->assertForbidden();
+        }
+
+        // Both admin and super-admin are blocked with 409 when enrollment has payments
+        foreach ([$admin, $superAdmin] as $actor) {
+            Sanctum::actingAs($actor);
+
+            $this->deleteJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$paidEnrollment->id}"))
+                ->assertStatus(409)
+                ->assertJsonPath('message', 'Cannot delete an enrollment that has payments');
+
+            $this->assertModelExists($paidEnrollment);
+        }
+
+        Sanctum::actingAs($admin);
+
+        // Scoped binding returns 404 when enrollment belongs to a different trainee
+        $this->deleteJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$otherEnrollment->id}"))
+            ->assertNotFound();
+
+        // Deleting an enrollment without payments succeeds without deleting the trainee user
+        $this->deleteJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$unpaidEnrollment->id}"))
+            ->assertNoContent();
+
+        $this->assertModelMissing($unpaidEnrollment);
+        $this->assertModelExists($paidEnrollment);
+        $this->assertModelExists($trainee);
+    });
+});
