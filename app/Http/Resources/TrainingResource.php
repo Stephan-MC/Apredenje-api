@@ -29,6 +29,7 @@ class TrainingResource extends JsonResource
             'fee' => $this->resource->fee,
             'trainer' => new TrainerResource($this->whenLoaded('trainer')),
             'quizzes' => QuizResource::collection($this->whenLoaded('quizzes')),
+            'enrollments' => EnrollmentResource::collection($this->whenLoaded('enrollments')),
             'created_at' => $this->resource->created_at,
             'updated_at' => $this->resource->updated_at,
         ];

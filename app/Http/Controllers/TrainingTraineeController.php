@@ -8,11 +8,11 @@ use App\Models\Enrollment;
 use App\Models\Trainee;
 use App\Models\Training;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class TrainingTraineeController extends Controller
@@ -28,17 +28,24 @@ class TrainingTraineeController extends Controller
             'academic_period_id' => ['sometimes', 'nullable', 'ulid', 'exists:academic_periods,id'],
         ]);
 
-        $trainees = Trainee::query()
-            ->whereHas('enrollments', function (Builder $query) use ($training, $request): void {
-                $query->where('training_id', $training->id)
-                    ->when(
-                        $request->input('academic_period_id'),
-                        fn (Builder $enrollmentQuery, string $academicPeriodId) => $enrollmentQuery->where('academic_period_id', $academicPeriodId),
-                    );
-            })
-            ->paginate();
+        $academicPeriodId = $request->input('academic_period_id');
 
-        return TraineeResource::collection($trainees);
+        return TraineeResource::collection(
+            $training->trainees()
+                ->when(
+                    $academicPeriodId,
+                    fn (Builder $query, string $periodId) => $query->where('enrollments.academic_period_id', $periodId),
+                )
+                ->with([
+                    'enrollments' => fn ($query) => $query
+                        ->where('training_id', $training->id)
+                        ->when(
+                            $academicPeriodId,
+                            fn (Builder $enrollmentQuery, string $periodId) => $enrollmentQuery->where('academic_period_id', $periodId),
+                        ),
+                ])
+                ->paginate()
+        );
     }
 
     /**
@@ -66,36 +73,5 @@ class TrainingTraineeController extends Controller
         Gate::authorize('viewAny', [Enrollment::class, $training]);
 
         return new TraineeResource($trainee);
-    }
-
-    /**
-     * Unenroll the trainee from the training.
-     */
-    public function destroy(Request $request, Training $training, Trainee $trainee): Response
-    {
-        Gate::authorize('deleteAny', Enrollment::class);
-
-        $request->validate([
-            'academic_period_id' => ['sometimes', 'nullable', 'ulid', 'exists:academic_periods,id'],
-        ]);
-
-        $enrollments = $training->enrollments()
-            ->where('trainee_id', $trainee->id)
-            ->when(
-                $request->input('academic_period_id'),
-                fn (Builder $query, string $academicPeriodId) => $query->where('academic_period_id', $academicPeriodId),
-            )
-            ->withExists('payments')
-            ->get();
-
-        abort_if($enrollments->isEmpty(), Response::HTTP_NOT_FOUND);
-
-        $enrollments->each(fn (Enrollment $enrollment) => Gate::authorize('delete', $enrollment));
-
-        DB::transaction(function () use ($enrollments): void {
-            $enrollments->each(fn (Enrollment $enrollment) => $enrollment->delete());
-        });
-
-        return response()->noContent();
     }
 }

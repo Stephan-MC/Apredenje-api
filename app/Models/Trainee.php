@@ -68,7 +68,7 @@ class Trainee extends User
      */
     public function enrolledTrainings(): BelongsToMany
     {
-        return $this->belongsToMany(Training::class, 'enrollments', 'trainee_id', 'training_id')
+        return $this->belongsToMany(Training::class, Enrollment::class, 'trainee_id', 'training_id')
             ->withPivot(['academic_period_id', 'fee', 'fee_reason', 'registrar_id'])
             ->using(Enrollment::class);
     }

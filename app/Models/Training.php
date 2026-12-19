@@ -54,9 +54,7 @@ class Training extends Model
     public function trainees(): BelongsToMany
     {
         return $this->belongsToMany(Trainee::class, 'enrollments', 'training_id', 'trainee_id')
-            ->distinct('id')
-            ->withPivot(['id', 'academic_period_id', 'fee', 'fee_reason', 'registrar_id'])
-            ->withTimestamps()
+            ->distinct('users.id')
             ->using(Enrollment::class);
     }
 
