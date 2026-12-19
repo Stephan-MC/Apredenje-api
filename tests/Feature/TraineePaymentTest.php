@@ -16,7 +16,7 @@ beforeEach(function (): void {
 });
 
 describe('trainee.payment nested resource', function () {
-    test('lists a trainee enrollment payments grouped by training for admins, super-admins, and the trainee themselves', function () {
+    test('lists a trainee enrollment payments grouped by academic period and training for admins, super-admins, and the trainee themselves', function () {
         $superAdmin = Admin::factory()->superAdmin()->create();
         $admin = Admin::factory()->create();
         $trainer = Trainer::factory()->create();
@@ -24,35 +24,39 @@ describe('trainee.payment nested resource', function () {
         $trainee = Trainee::factory()->create();
         $otherTrainee = Trainee::factory()->create();
 
-        $periodA = AcademicPeriod::factory()->create();
-        $periodB = AcademicPeriod::factory()->create();
+        $periodA = AcademicPeriod::factory()->create(['start_date' => '2026-01-01', 'end_date' => '2026-05-31']);
+        $periodB = AcademicPeriod::factory()->create(['start_date' => '2026-09-01', 'end_date' => '2026-12-31']);
+        $unpaidPeriod = AcademicPeriod::factory()->create(['start_date' => '2027-01-01', 'end_date' => '2027-05-31']);
 
         $alphaTraining = Training::factory()->for($trainer, 'trainer')->create(['title' => 'Alpha Course']);
         $betaTraining = Training::factory()->for($trainer, 'trainer')->create(['title' => 'Beta Course']);
         $unpaidTraining = Training::factory()->for($trainer, 'trainer')->create(['title' => 'Unpaid Course']);
 
-        // Two enrollments for the same training across different periods, both paid
+        // Period A: alpha (2 payments) + beta (1 payment) + unpaid training (excluded)
         $alphaEnrollA = Enrollment::factory()->for($trainee, 'trainee')->for($alphaTraining)->for($periodA)->create(['fee' => 300]);
-        $alphaEnrollB = Enrollment::factory()->for($trainee, 'trainee')->for($alphaTraining)->for($periodB)->create(['fee' => 300]);
-
         $alphaPayment1 = Payment::factory()->forEnrollment($alphaEnrollA)->create(['amount' => 120]);
-        $alphaPayment2 = Payment::factory()->forEnrollment($alphaEnrollB)->create(['amount' => 180]);
+        $alphaPayment2 = Payment::factory()->forEnrollment($alphaEnrollA)->create(['amount' => 80]);
 
         // Soft-deleted payment should be excluded
         $deletedPayment = Payment::factory()->forEnrollment($alphaEnrollA)->create(['amount' => 50]);
         $deletedPayment->delete();
 
-        // Direct trainee registration payment should not appear in training groups
-        Payment::factory()->forTrainee($trainee)->create(['amount' => 25]);
+        $betaEnrollA = Enrollment::factory()->for($trainee, 'trainee')->for($betaTraining)->for($periodA)->create(['fee' => 250]);
+        $betaPayment = Payment::factory()->forEnrollment($betaEnrollA)->create(['amount' => 250]);
 
-        // Single payment on betaTraining
-        $betaEnroll = Enrollment::factory()->for($trainee, 'trainee')->for($betaTraining)->for($periodA)->create(['fee' => 250]);
-        $betaPayment = Payment::factory()->forEnrollment($betaEnroll)->create(['amount' => 250]);
-
-        // Enrollment with no payments should not appear in groups
         Enrollment::factory()->for($trainee, 'trainee')->for($unpaidTraining)->for($periodA)->create(['fee' => 200]);
 
-        // Another trainee's payment on alphaTraining must not leak into $trainee's groups
+        // Period B: alpha (1 payment)
+        $alphaEnrollB = Enrollment::factory()->for($trainee, 'trainee')->for($alphaTraining)->for($periodB)->create(['fee' => 350]);
+        $alphaPaymentB = Payment::factory()->forEnrollment($alphaEnrollB)->create(['amount' => 180]);
+
+        // Unpaid period (excluded)
+        Enrollment::factory()->for($trainee, 'trainee')->for($unpaidTraining)->for($unpaidPeriod)->create(['fee' => 200]);
+
+        // Direct trainee registration payment should not appear in academic period groups
+        Payment::factory()->forTrainee($trainee)->create(['amount' => 25]);
+
+        // Another trainee's payment must not leak into $trainee's groups
         $otherEnroll = Enrollment::factory()->for($otherTrainee, 'trainee')->for($alphaTraining)->for($periodA)->create(['fee' => 300]);
         Payment::factory()->forEnrollment($otherEnroll)->create(['amount' => 300]);
 
@@ -66,32 +70,54 @@ describe('trainee.payment nested resource', function () {
                 ->assertJsonStructure([
                     'data' => [
                         '*' => [
-                            'training' => ['id', 'title', 'code', 'trainer_id', 'fee'],
+                            'academic_period' => ['id', 'name', 'start_date', 'end_date'],
                             'total_paid',
-                            'payments_count',
-                            'payments' => [
-                                '*' => ['id', 'payable_type', 'payable_id', 'registrar_id', 'amount', 'payable'],
+                            'trainings' => [
+                                '*' => [
+                                    'training' => ['id', 'title', 'code', 'trainer_id', 'fee'],
+                                    'enrollment_id',
+                                    'fee',
+                                    'total_paid',
+                                    'payments_count',
+                                    'payments' => [
+                                        '*' => ['id', 'payable_type', 'payable_id', 'registrar_id', 'amount', 'payable'],
+                                    ],
+                                ],
                             ],
                         ],
                     ],
                 ]);
 
-            $groups = collect($response->json('data'));
+            $periods = collect($response->json('data'));
 
-            expect($groups)->toHaveCount(2);
-            expect($groups->pluck('training.id')->all())->toBe([$alphaTraining->id, $betaTraining->id]);
+            expect($periods)->toHaveCount(2)
+                ->and($periods->pluck('academic_period.id')->all())->toBe([$periodA->id, $periodB->id]);
 
-            $alphaGroup = $groups->firstWhere('training.id', $alphaTraining->id);
-            expect($alphaGroup['total_paid'])->toEqual(300)
-                ->and($alphaGroup['payments_count'])->toBe(2)
-                ->and(collect($alphaGroup['payments'])->pluck('id')->all())
+            $groupA = $periods->firstWhere('academic_period.id', $periodA->id);
+            expect($groupA['total_paid'])->toEqual(450)
+                ->and($groupA['trainings'])->toHaveCount(2);
+
+            $alphaInA = collect($groupA['trainings'])->firstWhere('training.id', $alphaTraining->id);
+            expect($alphaInA['enrollment_id'])->toBe($alphaEnrollA->id)
+                ->and($alphaInA['fee'])->toEqual(300)
+                ->and($alphaInA['total_paid'])->toEqual(200)
+                ->and($alphaInA['payments_count'])->toBe(2)
+                ->and(collect($alphaInA['payments'])->pluck('id')->all())
                 ->toEqualCanonicalizing([$alphaPayment1->id, $alphaPayment2->id]);
 
-            $betaGroup = $groups->firstWhere('training.id', $betaTraining->id);
-            expect($betaGroup['total_paid'])->toEqual(250)
-                ->and($betaGroup['payments_count'])->toBe(1)
-                ->and(collect($betaGroup['payments'])->pluck('id')->all())
+            $betaInA = collect($groupA['trainings'])->firstWhere('training.id', $betaTraining->id);
+            expect($betaInA['enrollment_id'])->toBe($betaEnrollA->id)
+                ->and($betaInA['total_paid'])->toEqual(250)
+                ->and($betaInA['payments_count'])->toBe(1)
+                ->and(collect($betaInA['payments'])->pluck('id')->all())
                 ->toBe([$betaPayment->id]);
+
+            $groupB = $periods->firstWhere('academic_period.id', $periodB->id);
+            expect($groupB['total_paid'])->toEqual(180)
+                ->and($groupB['trainings'])->toHaveCount(1)
+                ->and($groupB['trainings'][0]['enrollment_id'])->toBe($alphaEnrollB->id)
+                ->and($groupB['trainings'][0]['fee'])->toEqual(350)
+                ->and($groupB['trainings'][0]['payments'][0]['id'])->toBe($alphaPaymentB->id);
         }
 
         // Optional academic_period_id filter narrows grouped payments to that period
@@ -101,10 +127,10 @@ describe('trainee.payment nested resource', function () {
             ->assertOk();
 
         expect($filtered->json('data'))->toHaveCount(1)
-            ->and($filtered->json('data.0.training.id'))->toBe($alphaTraining->id)
+            ->and($filtered->json('data.0.academic_period.id'))->toBe($periodB->id)
             ->and($filtered->json('data.0.total_paid'))->toEqual(180)
-            ->and($filtered->json('data.0.payments_count'))->toBe(1)
-            ->and($filtered->json('data.0.payments.0.id'))->toBe($alphaPayment2->id);
+            ->and($filtered->json('data.0.trainings.0.training.id'))->toBe($alphaTraining->id)
+            ->and($filtered->json('data.0.trainings.0.payments.0.id'))->toBe($alphaPaymentB->id);
 
         // Invalid academic_period_id returns 422
         $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payments?academic_period_id=not-a-ulid"))

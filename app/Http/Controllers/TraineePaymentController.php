@@ -3,24 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\PaymentResource;
-use App\Http\Resources\TraineeTrainingPaymentsResource;
+use App\Http\Resources\PaymentResourceCollection;
 use App\Models\Enrollment;
 use App\Models\Payment;
 use App\Models\Trainee;
-use App\Models\Training;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 
 class TraineePaymentController extends Controller
 {
     /**
-     * Display the trainee's enrollment payments grouped by training.
+     * Display the trainee's enrollment payments grouped by academic period and training.
      */
-    public function index(Request $request, Trainee $trainee): AnonymousResourceCollection
+    public function index(Request $request, Trainee $trainee): PaymentResourceCollection
     {
         Gate::authorize('viewAny', [Payment::class, $trainee]);
 
@@ -30,28 +27,16 @@ class TraineePaymentController extends Controller
 
         $academicPeriodId = $request->input('academic_period_id');
 
-        $trainings = Training::query()
-            ->whereHas('payments', function (Builder $query) use ($trainee, $academicPeriodId): void {
-                $query->where('enrollments.trainee_id', $trainee->id)
-                    ->when(
-                        $academicPeriodId,
-                        fn (Builder $scoped, string $periodId) => $scoped->where('enrollments.academic_period_id', $periodId),
-                    );
-            })
-            ->with([
-                'payments' => fn (HasManyThrough $query) => $query
-                    ->where('enrollments.trainee_id', $trainee->id)
-                    ->when(
-                        $academicPeriodId,
-                        fn (Builder $scoped, string $periodId) => $scoped->where('enrollments.academic_period_id', $periodId),
-                    )
-                    ->with('payable')
-                    ->latest('payments.created_at'),
-            ])
-            ->orderBy('title')
-            ->paginate();
-
-        return TraineeTrainingPaymentsResource::collection($trainings);
+        return new PaymentResourceCollection(
+            $trainee->payments()
+                ->with(['payable.academicPeriod', 'payable.training'])
+                ->when(
+                    $academicPeriodId,
+                    fn (Builder $query, string $periodId) => $query->where('enrollments.academic_period_id', $periodId),
+                )
+                ->latest('payments.created_at')
+                ->paginate($request->input('page', 30)),
+        );
     }
 
     /**
