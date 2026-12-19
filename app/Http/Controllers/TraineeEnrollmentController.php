@@ -20,7 +20,10 @@ class TraineeEnrollmentController extends Controller
     {
         Gate::authorize('viewAny', Enrollment::class);
 
-        return $trainee->enrollments()->paginate()->toResourceCollection();
+        return $trainee->enrollments()
+            ->with('training', 'academicPeriod')
+            ->paginate()
+            ->toResourceCollection();
     }
 
     /**

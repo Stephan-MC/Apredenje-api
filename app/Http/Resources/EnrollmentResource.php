@@ -25,6 +25,7 @@ class EnrollmentResource extends JsonResource
             'training_id' => $this->resource->training_id,
             'training' => TrainingResource::make($this->whenLoaded('training')),
             'academic_period_id' => $this->resource->academic_period_id,
+            'academic_period' => AcademicPeriodResource::make($this->whenLoaded('academicPeriod')),
             'registrar_id' => $this->resource->registrar_id,
             'registrar' => StaffResource::make($this->whenLoaded('registrar')),
             'fee' => $this->resource->fee,
