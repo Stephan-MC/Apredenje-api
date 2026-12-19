@@ -29,8 +29,6 @@ Route::middleware('auth:sanctum')->group(function () {
         'batch' => Controllers\BatchController::class,
     ]);
 
-    Route::apiResource('payment', Controllers\PaymentController::class)
-        ->only(['index', 'show']);
     Route::apiResource('setting', Controllers\SettingController::class)
         ->only(['index', 'show', 'update']);
     Route::apiResource('training.quiz', Controllers\QuizController::class)->scoped();
@@ -38,7 +36,11 @@ Route::middleware('auth:sanctum')->group(function () {
         ->only(['index', 'store', 'show'])
         ->scoped();
     Route::apiResource('trainee.enrollment', Controllers\TraineeEnrollmentController::class)->scoped();
-    Route::apiResource('enrollment.payment', Controllers\EnrollmentPaymentController::class)->scoped();
+    Route::apiResource('enrollment.payment', Controllers\EnrollmentPaymentController::class)
+        ->only(['index', 'store', 'show'])
+        ->scoped();
+    Route::apiResource('payment', Controllers\PaymentController::class)
+        ->except(['store']);
     Route::apiResource('trainee.payment', Controllers\TraineePaymentController::class)
         ->only(['index', 'show']);
 });

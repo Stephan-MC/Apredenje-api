@@ -224,7 +224,7 @@ describe('payment resource and update request', function () {
             ->assertJsonMissingPath('training_id')
             ->assertJsonPath('id', $paymentId);
 
-        $this->putJson($this->apiUrl("/enrollment/{$enrollment->id}/payment/{$paymentId}"), [
+        $this->putJson($this->apiUrl("/payment/{$paymentId}"), [
             'amount' => 350,
         ])->assertOk()
             ->assertJsonMissingPath('training_id')

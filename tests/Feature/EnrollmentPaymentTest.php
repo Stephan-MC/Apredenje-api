@@ -103,54 +103,57 @@ describe('enrollment.payment nested resource', function () {
         expect($enrollment->payments()->count())->toBe(2);
     });
 
-    test('restricts update and destroy on enrollment.payment to super-admins', function () {
+    test('does not expose update or destroy on enrollment.payment and restricts global /payment update and destroy to super-admins', function () {
         $superAdmin = Admin::factory()->superAdmin()->create();
         $admin = Admin::factory()->create();
         $enrollment = Enrollment::factory()->create(['fee' => 500]);
         $payment = Payment::factory()->forEnrollment($enrollment)->create(['amount' => 200]);
 
-        Sanctum::actingAs($admin);
-        $this->putJson($this->apiUrl("/enrollment/{$enrollment->id}/payment/{$payment->id}"), [
-            'amount' => 250,
-        ])->assertForbidden();
-
-        $this->deleteJson($this->apiUrl("/enrollment/{$enrollment->id}/payment/{$payment->id}"))
-            ->assertForbidden();
-
-        Sanctum::actingAs($superAdmin);
-        $this->putJson($this->apiUrl("/enrollment/{$enrollment->id}/payment/{$payment->id}"), [
-            'amount' => 250,
-        ])
-            ->assertOk()
-            ->assertJsonPath('amount', 250);
-
-        $this->deleteJson($this->apiUrl("/enrollment/{$enrollment->id}/payment/{$payment->id}"))
-            ->assertNoContent();
-
-        $this->assertSoftDeleted($payment);
-    });
-
-    test('global /payment resource is read-only', function () {
-        $superAdmin = Admin::factory()->superAdmin()->create();
-        $enrollment = Enrollment::factory()->create(['fee' => 300]);
-        $payment = Payment::factory()->forEnrollment($enrollment)->create(['amount' => 100]);
-
         Sanctum::actingAs($superAdmin);
 
-        $this->getJson($this->apiUrl('/payments'))->assertOk();
-        $this->getJson($this->apiUrl("/payment/{$payment->id}"))->assertOk();
+        $this->putJson($this->apiUrl("/enrollment/{$enrollment->id}/payment/{$payment->id}"), [
+            'amount' => 250,
+        ])->assertMethodNotAllowed();
 
+        $this->patchJson($this->apiUrl("/enrollment/{$enrollment->id}/payment/{$payment->id}"), [
+            'amount' => 250,
+        ])->assertMethodNotAllowed();
+
+        $this->deleteJson($this->apiUrl("/enrollment/{$enrollment->id}/payment/{$payment->id}"))
+            ->assertMethodNotAllowed();
+
+        // Global /payment disallows store
         $this->postJson($this->apiUrl('/payment'), [
             'payable_type' => 'enrollment',
             'payable_id' => $enrollment->id,
             'amount' => 100,
         ])->assertNotFound();
 
+        // Regular admin cannot update or destroy via /payment/{payment}
+        Sanctum::actingAs($admin);
+
         $this->putJson($this->apiUrl("/payment/{$payment->id}"), [
-            'amount' => 200,
-        ])->assertMethodNotAllowed();
+            'amount' => 250,
+        ])->assertForbidden();
 
         $this->deleteJson($this->apiUrl("/payment/{$payment->id}"))
-            ->assertMethodNotAllowed();
+            ->assertForbidden();
+
+        // Super-admin can view, update, and delete via /payment/{payment}
+        Sanctum::actingAs($superAdmin);
+
+        $this->getJson($this->apiUrl('/payments'))->assertOk();
+        $this->getJson($this->apiUrl("/payment/{$payment->id}"))->assertOk();
+
+        $this->putJson($this->apiUrl("/payment/{$payment->id}"), [
+            'amount' => 250,
+        ])
+            ->assertOk()
+            ->assertJsonPath('amount', 250);
+
+        $this->deleteJson($this->apiUrl("/payment/{$payment->id}"))
+            ->assertNoContent();
+
+        $this->assertSoftDeleted($payment);
     });
 });

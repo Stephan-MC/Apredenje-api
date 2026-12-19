@@ -3,12 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreEnrollmentPaymentRequest;
-use App\Http\Requests\UpdatePaymentRequest;
 use App\Http\Resources\PaymentResource;
 use App\Models\Enrollment;
 use App\Models\Payment;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 
 class EnrollmentPaymentController extends Controller
@@ -46,27 +44,5 @@ class EnrollmentPaymentController extends Controller
         Gate::authorize('view', $payment);
 
         return new PaymentResource($payment->load('payable'));
-    }
-
-    /**
-     * Update a specific payment for the specified enrollment.
-     */
-    public function update(UpdatePaymentRequest $request, Enrollment $enrollment, Payment $payment): PaymentResource
-    {
-        $payment->update($request->safe()->toArray());
-
-        return new PaymentResource($payment->load('payable'));
-    }
-
-    /**
-     * Remove a specific payment for the specified enrollment.
-     */
-    public function destroy(Enrollment $enrollment, Payment $payment): Response
-    {
-        Gate::authorize('delete', $payment);
-
-        $payment->delete();
-
-        return response()->noContent();
     }
 }
