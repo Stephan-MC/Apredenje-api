@@ -198,9 +198,7 @@ describe('payment resource and update request', function () {
 
         Sanctum::actingAs($superAdmin);
 
-        $storeRes = $this->postJson($this->apiUrl('/payment'), [
-            'payable_type' => 'enrollment',
-            'payable_id' => $enrollment->id,
+        $storeRes = $this->postJson($this->apiUrl("/enrollment/{$enrollment->id}/payment"), [
             'amount' => 300,
         ]);
 
@@ -226,7 +224,7 @@ describe('payment resource and update request', function () {
             ->assertJsonMissingPath('training_id')
             ->assertJsonPath('id', $paymentId);
 
-        $this->putJson($this->apiUrl("/payment/{$paymentId}"), [
+        $this->putJson($this->apiUrl("/enrollment/{$enrollment->id}/payment/{$paymentId}"), [
             'amount' => 350,
         ])->assertOk()
             ->assertJsonMissingPath('training_id')
@@ -239,13 +237,14 @@ describe('payment resource and update request', function () {
             ->and($withTraining['training']['id'])->toBe($enrollment->training_id);
 
         // Polymorphic payment attached directly to a trainee (account registration payment)
-        $traineePaymentRes = $this->postJson($this->apiUrl('/payment'), [
+        $traineePayment = $trainee->registrations()->create([
             'payable_type' => 'trainee',
-            'payable_id' => $trainee->id,
+            'registrar_id' => $superAdmin->id,
             'amount' => 50,
         ]);
 
-        $traineePaymentRes->assertCreated()
+        $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payment/{$traineePayment->id}"))
+            ->assertOk()
             ->assertJsonPath('payable_type', 'trainee')
             ->assertJsonPath('payable_id', $trainee->id)
             ->assertJsonPath('amount', 50);

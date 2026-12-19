@@ -298,11 +298,9 @@ test('quizzes and payments security policies work as expected', function () {
         'fee' => 350,
     ]);
 
-    // Admin creates payment
+    // Admin creates payment via enrollment.payment
     Sanctum::actingAs($admin);
-    $paymentRes = $this->postJson($this->apiUrl('/payment'), [
-        'payable_type' => 'enrollment',
-        'payable_id' => $enrollment->id,
+    $paymentRes = $this->postJson($this->apiUrl("/enrollment/{$enrollment->id}/payment"), [
         'amount' => 350,
     ]);
     $paymentRes->assertCreated();
@@ -493,9 +491,7 @@ test('welcome and payment notifications are queued instead of sent synchronously
         'password' => 'password123',
     ])->assertCreated();
 
-    $this->postJson($this->apiUrl('/payment'), [
-        'payable_type' => 'enrollment',
-        'payable_id' => $enrollment->id,
+    $this->postJson($this->apiUrl("/enrollment/{$enrollment->id}/payment"), [
         'amount' => 250,
     ])->assertCreated();
 
