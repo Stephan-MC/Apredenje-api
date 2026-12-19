@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
         if (app()->isProduction()) {
         } else {
             $this->call([
+                SettingSeeder::class,
                 UserSeeder::class,
                 AdminSeeder::class,
                 StaffSeeder::class,

@@ -30,6 +30,8 @@ Route::middleware('auth:sanctum')->group(function () {
         'payment' => Controllers\PaymentController::class,
     ]);
 
+    Route::apiResource('setting', Controllers\SettingController::class)
+        ->only(['index', 'show', 'update']);
     Route::apiResource('training.quiz', Controllers\QuizController::class)->scoped();
     Route::apiResource('training.trainee', Controllers\TrainingTraineeController::class)->scoped();
     Route::apiResource('trainee.enrollment', Controllers\TraineeEnrollmentController::class)->scoped();

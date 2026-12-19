@@ -28,7 +28,7 @@ class TraineeObserver
      */
     public function deleting(Trainee $trainee): void
     {
-        if ($trainee->payments()->exists() || $trainee->registrationPayments()->exists()) {
+        if ($trainee->payments()->exists() || $trainee->registrations()->exists()) {
             Response::deny('Cannot delete a trainee that already has payments')
                 ->withStatus(409)
                 ->authorize();

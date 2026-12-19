@@ -36,7 +36,7 @@ class Trainee extends User
      *
      * @return HasMany<Payment, $this>
      */
-    public function registrationPayments(): HasMany
+    public function registrations(): HasMany
     {
         return $this->hasMany(Payment::class, 'payable_id')
             ->where('payable_type', 'trainee');

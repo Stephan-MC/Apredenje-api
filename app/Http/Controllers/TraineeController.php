@@ -6,9 +6,11 @@ use App\Http\Requests\StoreTraineeRequest;
 use App\Http\Requests\UpdateTraineeRequest;
 use App\Http\Resources\TraineeResource;
 use App\Models\Enrollment;
+use App\Models\Setting;
 use App\Models\Trainee;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class TraineeController extends Controller
@@ -29,7 +31,21 @@ class TraineeController extends Controller
     public function store(StoreTraineeRequest $request): TraineeResource
     {
         $validated = $request->validated();
-        $trainee = Trainee::create($validated);
+
+        $trainee = DB::transaction(function () use ($request, $validated): Trainee {
+            $trainee = Trainee::create($validated);
+            $registrationFee = round((float) Setting::get('registration_fee', 0), 2);
+
+            if ($registrationFee > 0) {
+                $trainee->registrations()->create([
+                    'payable_type' => 'trainee',
+                    'registrar_id' => $request->user()?->id,
+                    'amount' => $registrationFee,
+                ]);
+            }
+
+            return $trainee;
+        });
 
         return new TraineeResource($trainee);
     }
