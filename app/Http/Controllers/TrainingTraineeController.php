@@ -3,21 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreTrainingTraineeRequest;
-use App\Http\Requests\UpdateTrainingTraineeRequest;
 use App\Http\Resources\TraineeResource;
 use App\Models\Enrollment;
 use App\Models\Trainee;
 use App\Models\Training;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 
 class TrainingTraineeController extends Controller
 {
@@ -73,37 +69,6 @@ class TrainingTraineeController extends Controller
     }
 
     /**
-     * Update the trainee's enrollment details for the training.
-     */
-    public function update(UpdateTrainingTraineeRequest $request, Training $training, Trainee $trainee): TraineeResource
-    {
-        $validated = $request->validated();
-        $enrollments = $training->enrollments()->where('trainee_id', $trainee->id)->get();
-
-        $enrollment = $this->resolveEnrollmentForUpdate($request, $enrollments);
-
-        Gate::authorize('update', $enrollment);
-
-        if (
-            array_key_exists('academic_period_id', $validated)
-            && $validated['academic_period_id'] !== $enrollment->academic_period_id
-            && $training->enrollments()
-                ->where('trainee_id', $trainee->id)
-                ->where('academic_period_id', $validated['academic_period_id'])
-                ->whereKeyNot($enrollment->id)
-                ->exists()
-        ) {
-            throw ValidationException::withMessages([
-                'academic_period_id' => 'This trainee is already enrolled in this training for the selected academic period.',
-            ]);
-        }
-
-        $enrollment->update(Arr::only($validated, ['academic_period_id', 'fee', 'fee_reason']));
-
-        return new TraineeResource($trainee);
-    }
-
-    /**
      * Unenroll the trainee from the training.
      */
     public function destroy(Request $request, Training $training, Trainee $trainee): Response
@@ -132,41 +97,5 @@ class TrainingTraineeController extends Controller
         });
 
         return response()->noContent();
-    }
-
-    /**
-     * Resolve the specific enrollment record to update.
-     *
-     * @param  Collection<int, Enrollment>  $enrollments
-     */
-    private function resolveEnrollmentForUpdate(UpdateTrainingTraineeRequest $request, Collection $enrollments): Enrollment
-    {
-        if ($request->filled('current_academic_period_id')) {
-            $enrollment = $enrollments->firstWhere('academic_period_id', $request->input('current_academic_period_id'));
-
-            if (! $enrollment instanceof Enrollment) {
-                throw ValidationException::withMessages([
-                    'current_academic_period_id' => 'The trainee is not enrolled in this training for the specified academic period.',
-                ]);
-            }
-
-            return $enrollment;
-        }
-
-        if ($enrollments->count() === 1) {
-            return $enrollments->firstOrFail();
-        }
-
-        if ($request->filled('academic_period_id')) {
-            $enrollment = $enrollments->firstWhere('academic_period_id', $request->input('academic_period_id'));
-
-            if ($enrollment instanceof Enrollment) {
-                return $enrollment;
-            }
-        }
-
-        throw ValidationException::withMessages([
-            'current_academic_period_id' => 'This trainee has multiple enrollments in this training. Specify current_academic_period_id to identify which enrollment to update.',
-        ]);
     }
 }

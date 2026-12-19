@@ -188,87 +188,21 @@ describe('training.trainee store, update, and destroy endpoints', function () {
             ->count())->toBe(2);
     });
 
-    test('updates enrollment fee, fee_reason, and academic period for admins only and handles multi-period disambiguation', function () {
+    test('does not expose update route on training.trainee', function () {
         $admin = Admin::factory()->create();
-        $ownerTrainer = Trainer::factory()->create();
-        $staff = Staff::factory()->create();
-
-        $training = Training::factory()->for($ownerTrainer, 'trainer')->create();
-        $periodA = AcademicPeriod::factory()->create();
-        $periodB = AcademicPeriod::factory()->create();
-        $periodC = AcademicPeriod::factory()->create();
+        $training = Training::factory()->create();
         $trainee = Trainee::factory()->create();
-        $unenrolledTrainee = Trainee::factory()->create();
-
-        $enrollmentA = Enrollment::factory()
-            ->for($trainee, 'trainee')
-            ->for($training)
-            ->for($periodA)
-            ->create(['fee' => 300, 'fee_reason' => null]);
-
-        foreach ([$ownerTrainer, $staff, $trainee] as $forbiddenActor) {
-            Sanctum::actingAs($forbiddenActor);
-
-            $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"), [
-                'fee' => 150,
-            ])->assertForbidden();
-        }
+        Enrollment::factory()->for($trainee, 'trainee')->for($training)->create();
 
         Sanctum::actingAs($admin);
 
-        // Unenrolled trainee returns 404
-        $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$unenrolledTrainee->id}"), [
+        $this->putJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"), [
             'fee' => 150,
-        ])->assertNotFound();
+        ])->assertMethodNotAllowed();
 
-        // Single enrollment update succeeds
         $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"), [
-            'academic_period_id' => $periodB->id,
-            'fee' => 175,
-            'fee_reason' => 'Scholarship',
-        ])
-            ->assertOk()
-            ->assertJsonPath('id', $trainee->id);
-
-        expect($enrollmentA->fresh())
-            ->academic_period_id->toBe($periodB->id)
-            ->fee->toEqual(175)
-            ->fee_reason->toBe('Scholarship');
-
-        // Add second enrollment in periodA to test multi-period disambiguation
-        $enrollmentSecond = Enrollment::factory()
-            ->for($trainee, 'trainee')
-            ->for($training)
-            ->for($periodA)
-            ->create(['fee' => 400]);
-
-        // Ambiguous update without current_academic_period_id fails with 422
-        $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"), [
-            'fee' => 200,
-        ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['current_academic_period_id']);
-
-        // Colliding target academic_period_id fails with 422
-        $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"), [
-            'current_academic_period_id' => $periodA->id,
-            'academic_period_id' => $periodB->id,
-        ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['academic_period_id']);
-
-        // Targeted update with current_academic_period_id succeeds
-        $this->patchJson($this->apiUrl("/training/{$training->id}/trainee/{$trainee->id}"), [
-            'current_academic_period_id' => $periodA->id,
-            'academic_period_id' => $periodC->id,
-            'fee' => 225,
-            'fee_reason' => 'Group rate',
-        ])->assertOk();
-
-        expect($enrollmentSecond->fresh())
-            ->academic_period_id->toBe($periodC->id)
-            ->fee->toEqual(225)
-            ->fee_reason->toBe('Group rate');
+            'fee' => 150,
+        ])->assertMethodNotAllowed();
     });
 
     test('unenrolls a trainee without payments, supports academic_period_id scoping, and blocks deletion with 409 when payments exist', function () {
