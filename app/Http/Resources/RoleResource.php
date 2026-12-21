@@ -5,12 +5,11 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
+/**
+ * @property-read \Silber\Bouncer\Database\Role $resource
+ */
 class RoleResource extends JsonResource
 {
-    /**
-     * @var \Silber\Bouncer\Database\Role
-     */
-    public $resource;
 
     /**
      * Transform the resource into an array.
