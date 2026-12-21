@@ -14,6 +14,10 @@ class TraineePolicy
     public function before(User $user, string $ability): ?bool
     {
         if ($user->isA('super-admin')) {
+            if ($ability === 'forceDelete') {
+                return null;
+            }
+
             return true;
         }
 
@@ -83,8 +87,12 @@ class TraineePolicy
     /**
      * Determine whether the user can permanently delete the model.
      */
-    public function forceDelete(User $user, Trainee $trainee): bool
+    public function forceDelete(User $user, Trainee $trainee): bool|Response
     {
-        return $user->isAn('admin');
+        if ($trainee->query()->has('payments')->orHas('registrations')->exists()) {
+            return Response::deny('Cannot delete a trainee who already registered or made payments');
+        }
+
+        return $user->isAn('admin', 'super-admin');
     }
 }

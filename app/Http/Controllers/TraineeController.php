@@ -79,10 +79,6 @@ class TraineeController extends Controller
     {
         Gate::authorize('delete', $trainee);
 
-        $trainee->enrollments()
-            ->withExists('payments')
-            ->each(fn (Enrollment $enrollment) => Gate::authorize('delete', $enrollment));
-
         $trainee->delete();
 
         return response()->noContent();
