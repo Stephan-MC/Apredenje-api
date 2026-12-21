@@ -49,7 +49,7 @@ class EnrollmentPolicy
     public function view(User $user, Enrollment $enrollment, ?Training $training = null): bool
     {
         return $user->isAn('admin')
-            || $user->isA('trainer')
+            || ($user->isA('trainer') && $enrollment->training->trainer_id === $user->id)
             || $enrollment->trainee_id === $user->id;
     }
 
