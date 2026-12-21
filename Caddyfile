@@ -13,7 +13,10 @@
 		encode zstd br gzip
 
 		php_server {
-			resolve_root_symlink
+            # resolve_root_symlink
+            root public/
+            try_files {path} index.php
+            env ZEND_MAX_ALLOWED_STACK_SIZE 33554432
 		}
 	}
 
