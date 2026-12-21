@@ -53,10 +53,11 @@ class TrainingTraineeController extends Controller
      */
     public function store(StoreTrainingTraineeRequest $request, Training $training): JsonResponse
     {
-        $enrollment = $training->enrollments()->create([
-            ...$request->validated(),
-            'registrar_id' => $request->user()?->id,
-        ]);
+        $enrollment = $training->enrollments()->create(
+            $request->safe()->merge([
+                'registrar_id' => $request->user()?->id,
+            ])->toArray()
+        );
 
         $trainee = Trainee::findOrFail($enrollment->trainee_id);
 

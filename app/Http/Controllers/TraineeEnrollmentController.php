@@ -33,15 +33,15 @@ class TraineeEnrollmentController extends Controller
     {
         Gate::authorize('create', Enrollment::class);
 
-        $validated = $request->validated();
-        $training = Training::findOrFail($validated['training_id']);
+        $attributes = $request->safe();
+        $training = Training::findOrFail($attributes['training_id']);
 
         $enrollment = $trainee->enrollments()->create([
             'training_id' => $training->id,
-            'academic_period_id' => $validated['academic_period_id'],
+            'academic_period_id' => $attributes['academic_period_id'],
             'registrar_id' => $request->user()?->id,
-            'fee' => $validated['fee'] ?? $training->fee,
-            'fee_reason' => $validated['fee_reason'] ?? null,
+            'fee' => $attributes['fee'] ?? $training->fee,
+            'fee_reason' => $attributes['fee_reason'] ?? null,
         ]);
 
         return new EnrollmentResource($enrollment->load('training'));

@@ -30,10 +30,10 @@ class TraineeController extends Controller
      */
     public function store(StoreTraineeRequest $request): TraineeResource
     {
-        $validated = $request->validated();
+        $attributes = $request->safe();
 
-        $trainee = DB::transaction(function () use ($request, $validated): Trainee {
-            $trainee = Trainee::create($validated);
+        $trainee = DB::transaction(function () use ($request, $attributes): Trainee {
+            $trainee = Trainee::create($attributes);
             $registrationFee = round((float) Setting::get('registration_fee', 0), 2);
 
             if ($registrationFee > 0) {
