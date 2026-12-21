@@ -34,8 +34,8 @@ class StoreTrainingTraineeRequest extends FormRequest
                     ->where('academic_period_id', $this->input('academic_period_id')),
             ],
             'academic_period_id' => ['required', 'ulid', 'exists:academic_periods,id'],
-            'fee' => ['sometimes', 'nullable', 'numeric', 'min:0'],
-            'fee_reason' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'fee' => ['sometimes', 'required_with:fee_reason', 'numeric', 'lte:' . $training->fee],
+            'fee_reason' => ['sometimes', 'nullable', 'string', 'max:255', 'required_with:fee'],
         ];
     }
 }
