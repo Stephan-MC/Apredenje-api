@@ -14,7 +14,7 @@ return new class extends Migration
     {
         Schema::create('payments', function (Blueprint $table) {
             $table->ulid('id')->primary();
-            $table->ulidMorphs('payable');
+            $table->morphs('payable');
             $table->foreignIdFor(Staff::class, 'registrar_id')
                 ->nullable()
                 ->comment('The Person who collected the money and issue a physical receipt to the trainee')

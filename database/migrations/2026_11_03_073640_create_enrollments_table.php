@@ -20,7 +20,7 @@ return new class extends Migration
             $table->foreignIdFor(Trainee::class, 'trainee_id')
                 ->constrained('users')
                 ->cascadeOnDelete();
-            $table->foreignIdFor(Training::class, 'training_id')->constrained('trainings')->cascadeOnDelete();
+            $table->foreignIdFor(Training::class, 'training_id')->constrained('trainings')->restrictOnOnDelete();
             $table->foreignIdFor(AcademicPeriod::class)->constrained()->restrictOnDelete();
             $table->foreignIdFor(Staff::class, 'registrar_id')
                 ->nullable()
