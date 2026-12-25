@@ -7,6 +7,8 @@ use App\Http\Requests\UpdateQuizRequest;
 use App\Http\Resources\QuizResource;
 use App\Models\Quiz;
 use App\Models\Training;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -16,12 +18,20 @@ class QuizController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(Training $training): AnonymousResourceCollection
+    public function index(Request $request, Training $training): AnonymousResourceCollection
     {
-        // TODO: Make sure the trainer sees only quizzes that concerns him
         Gate::authorize('viewAny', Quiz::class);
 
-        return QuizResource::collection($training->quizzes()->paginate());
+        $user = $request->user();
+
+        return QuizResource::collection(
+            $training->quizzes()
+                ->when(
+                    $user?->isA('trainer') && $user->isNotAn('admin', 'super-admin'),
+                    fn (Builder $query) => $query->whereRelation('trainer', 'users.id', $user->id),
+                )
+                ->paginate()
+        );
     }
 
     /**

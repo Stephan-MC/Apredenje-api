@@ -315,7 +315,10 @@ describe('nested training.quiz endpoints', function () {
 
         // Assigned trainer can view, create, update, and delete quizzes on own training
         Sanctum::actingAs($assignedTrainer);
-        $this->getJson($this->apiUrl("/training/{$training->id}/quizzes"))->assertOk();
+        $this->getJson($this->apiUrl("/training/{$training->id}/quizzes"))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $existingQuiz->id);
         $this->getJson($this->apiUrl("/training/{$training->id}/quiz/{$existingQuiz->id}"))->assertOk();
         $created = $this->postJson($this->apiUrl("/training/{$training->id}/quiz"), [
             'academic_period_id' => $academicPeriod->id,
@@ -335,7 +338,9 @@ describe('nested training.quiz endpoints', function () {
 
         // Other trainer can list quizzes but cannot view a quiz from another trainer's training, create, update, or delete
         Sanctum::actingAs($otherTrainer);
-        $this->getJson($this->apiUrl("/training/{$training->id}/quizzes"))->assertOk();
+        $this->getJson($this->apiUrl("/training/{$training->id}/quizzes"))
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
         $this->getJson($this->apiUrl("/training/{$training->id}/quiz/{$existingQuiz->id}"))->assertForbidden();
         $this->postJson($this->apiUrl("/training/{$training->id}/quiz"), ['academic_period_id' => $academicPeriod->id, 'mark' => 90])->assertForbidden();
         $this->putJson($this->apiUrl("/training/{$training->id}/quiz/{$existingQuiz->id}"), ['mark' => 90])->assertForbidden();
