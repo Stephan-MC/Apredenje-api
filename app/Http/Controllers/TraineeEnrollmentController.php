@@ -36,12 +36,16 @@ class TraineeEnrollmentController extends Controller
         $attributes = $request->safe();
         $training = Training::findOrFail($attributes['training_id']);
 
+        if ($attributes->float('fee') > $training->fee) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['fee' => 'The fee cannot be more than the training Fee']);
+        }
+
         $enrollment = $trainee->enrollments()->create([
             'training_id' => $training->id,
-            'academic_period_id' => $attributes['academic_period_id'],
+            'academic_period_id' => $attributes->string('academic_period_id'),
             'registrar_id' => $request->user()?->id,
-            'fee' => $attributes['fee'] ?? $training->fee,
-            'fee_reason' => $attributes['fee_reason'] ?? null,
+            'fee' => $attributes->float('fee', $training->fee),
+            'fee_reason' => $attributes->string('fee_reason'),
         ]);
 
         return new EnrollmentResource($enrollment->load('training'));
