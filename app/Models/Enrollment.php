@@ -14,8 +14,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
-// TODO: Add softdeletes to this model and make sure it has no payments attached to it during delete or force-delete.
 #[ObservedBy(EnrollmentObserver::class)]
 #[UsePolicy(EnrollmentPolicy::class)]
 #[Fillable('trainee_id', 'training_id', 'academic_period_id', 'registrar_id', 'fee', 'fee_reason')]
@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 class Enrollment extends Pivot
 {
     /** @use HasFactory<EnrollmentFactory> */
-    use HasFactory, HasUlids;
+    use HasFactory, HasUlids, SoftDeletes;
 
     protected function casts(): array
     {

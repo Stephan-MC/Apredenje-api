@@ -30,13 +30,19 @@ class EnrollmentObserver
      */
     public function deleting(Enrollment $enrollment): void
     {
+        $isForceDeleting = $enrollment->isForceDeleting();
+
         if (Auth::check()) {
-            Gate::authorize('delete', $enrollment);
+            Gate::authorize($isForceDeleting ? 'forceDelete' : 'delete', $enrollment);
 
             return;
         }
 
-        if ($enrollment->payments()->exists()) {
+        $hasPayments = $enrollment->payments()
+            ->when($isForceDeleting, fn ($query) => $query->withTrashed())
+            ->exists();
+
+        if ($hasPayments) {
             Response::deny('Cannot delete an enrollment that has payments')
                 ->withStatus(409)
                 ->authorize();

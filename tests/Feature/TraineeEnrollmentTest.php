@@ -340,7 +340,7 @@ describe('trainee.enrollment destroy endpoint', function () {
         $this->deleteJson($this->apiUrl("/trainee/{$trainee->id}/enrollment/{$unpaidEnrollment->id}"))
             ->assertNoContent();
 
-        $this->assertModelMissing($unpaidEnrollment);
+        $this->assertSoftDeleted($unpaidEnrollment);
         $this->assertModelExists($paidEnrollment);
         $this->assertModelExists($trainee);
     });

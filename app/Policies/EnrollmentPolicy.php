@@ -116,7 +116,7 @@ class EnrollmentPolicy
             return false;
         }
 
-        if ($this->hasPayments($enrollment)) {
+        if ($this->hasPayments($enrollment, includeTrashed: true)) {
             return Response::deny('Cannot delete an enrollment that has payments')
                 ->withStatus(409);
         }
@@ -124,12 +124,14 @@ class EnrollmentPolicy
         return true;
     }
 
-    private function hasPayments(Enrollment $enrollment): bool
+    private function hasPayments(Enrollment $enrollment, bool $includeTrashed = false): bool
     {
-        if (array_key_exists('payments_exists', $enrollment->getAttributes())) {
+        if (! $includeTrashed && array_key_exists('payments_exists', $enrollment->getAttributes())) {
             return (bool) $enrollment->getAttribute('payments_exists');
         }
 
-        return $enrollment->payments()->exists();
+        return $enrollment->payments()
+            ->when($includeTrashed, fn ($query) => $query->withTrashed())
+            ->exists();
     }
 }
