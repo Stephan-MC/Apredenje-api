@@ -11,12 +11,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[ObservedBy(TraineeObserver::class)]
 #[Table('users')]
 class Trainee extends User
 {
     use HasFactory, HasUlids;
+
+    protected $with = ['roles', 'registration'];
 
     public function newQuery(): Builder
     {
@@ -29,6 +32,17 @@ class Trainee extends User
     public function results(): HasManyThrough
     {
         return $this->hasManyThrough(Result::class, Enrollment::class);
+    }
+
+    /**
+     * Get the lifetime registration payment attached directly to the trainee.
+     *
+     * @return HasOne<Payment, $this>
+     */
+    public function registration(): HasOne
+    {
+        return $this->hasOne(Payment::class, 'payable_id')
+            ->where('payable_type', 'trainee');
     }
 
     /**

@@ -22,7 +22,7 @@ class TraineeController extends Controller
     {
         Gate::authorize('viewAny', Trainee::class);
 
-        return TraineeResource::collection(Trainee::query()->paginate());
+        return TraineeResource::collection(Trainee::query()->with('registration')->paginate());
     }
 
     /**
@@ -47,7 +47,7 @@ class TraineeController extends Controller
             return $trainee;
         });
 
-        return new TraineeResource($trainee);
+        return new TraineeResource($trainee->load('registration'));
     }
 
     /**
@@ -57,7 +57,7 @@ class TraineeController extends Controller
     {
         Gate::authorize('view', $trainee);
 
-        return new TraineeResource($trainee);
+        return TraineeResource::make($trainee->load('registration'));
     }
 
     /**
