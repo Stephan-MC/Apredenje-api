@@ -8,6 +8,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\ResourceCollection;
 use Illuminate\Support\Collection;
 
+/**
+ * @property-read Collection<int, PaymentResource> $collection
+ */
 class PaymentResourceCollection extends ResourceCollection
 {
     public static $wrap = 'data';
@@ -15,23 +18,33 @@ class PaymentResourceCollection extends ResourceCollection
     /**
      * Transform the resource collection into an array grouped by academic period and training.
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, array<{
+     *  academic_period: \App\Http\Resources\AcademicPeriodResource,
+     *  total_paid: float,
+     *  trainings: array<int, array<{
+     *      training: \App\Http\Resources\TrainingResource,
+     *      enrollment_id: string,
+     *      fee: float|null,
+     *      total_paid: float,
+     *      payments_count: int,
+     *      payments: \App\Http\Resources\PaymentResource
+     *  }>>
+     * }>>
      */
     public function toArray(Request $request): array
     {
-        /** @var Collection<int, Payment> $payments */
         $payments = $this->collection->map(
-            fn (mixed $item): Payment => $item instanceof Payment ? $item : $item->resource,
+            fn ($item) => $item instanceof Payment ? $item : $item->resource,
         );
 
         return $payments
-            ->groupBy(fn (Payment $payment) => $payment->payable->academic_period_id)
-            ->sortBy(fn (Collection $periodPayments) => $periodPayments->first()->payable->academicPeriod->start_date)
-            ->map(function (Collection $periodPayments): array {
+            ->groupBy(fn ($payment) => $payment->payable->academic_period_id)
+            ->sortBy(fn ($periodPayments) => $periodPayments->first()->payable->academicPeriod->start_date)
+            ->map(function ($periodPayments): array {
                 $period = $periodPayments->first()->payable->academicPeriod;
 
                 return [
-                    'academic_period' => new AcademicPeriodResource($period),
+                    'academic_period' =>  AcademicPeriodResource::make($period),
                     'total_paid' => (float) $periodPayments->sum('amount'),
                     'trainings' => $periodPayments
                         ->groupBy(fn (Payment $payment) => $payment->payable->training_id)
@@ -40,7 +53,7 @@ class PaymentResourceCollection extends ResourceCollection
                             $enrollment = $trainingPayments->first()->payable;
 
                             return [
-                                'training' => new TrainingResource($enrollment->training),
+                                'training' =>  TrainingResource::make($enrollment->training),
                                 'enrollment_id' => $enrollment->id,
                                 'fee' => $enrollment->fee !== null ? (float) $enrollment->fee : null,
                                 'total_paid' => (float) $trainingPayments->sum('amount'),
