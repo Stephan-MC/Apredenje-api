@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
+// TODO: Add softdeletes to this model and make sure it has no payments attached to it during delete or force-delete.
 #[ObservedBy(EnrollmentObserver::class)]
 #[UsePolicy(EnrollmentPolicy::class)]
 #[Fillable('trainee_id', 'training_id', 'academic_period_id', 'registrar_id', 'fee', 'fee_reason')]

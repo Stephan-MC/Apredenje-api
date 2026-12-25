@@ -28,12 +28,17 @@ class AuthController extends Controller
      */
     public function register(RegisterRequest $request): UserResource
     {
+
         $trainee = Trainee::create($request->safe()->only([
             'first_name',
             'last_name',
             'email',
             'password',
         ]));
+
+        // TODO:
+        // 1. Charge Registration fee to trainee
+        // 2. Record a new payment for the charged registration fee
 
         event(new Registered($trainee));
 
