@@ -26,8 +26,9 @@ class TraineePaymentController extends Controller
         ]);
 
         $academicPeriodId = $request->input('academic_period_id');
+        $registration = $trainee->registrations()->first();
 
-        return new PaymentResourceCollection(
+        return (new PaymentResourceCollection(
             $trainee->payments()
                 ->with(['payable.academicPeriod', 'payable.training'])
                 ->when(
@@ -36,7 +37,9 @@ class TraineePaymentController extends Controller
                 )
                 ->latest('payments.created_at')
                 ->paginate($request->input('page', 30)),
-        );
+        ))->additional([
+            'registration' => $registration ?  PaymentResource::make($registration) : null,
+        ]);
     }
 
     /**

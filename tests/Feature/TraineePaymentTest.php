@@ -53,8 +53,8 @@ describe('trainee.payment nested resource', function () {
         // Unpaid period (excluded)
         Enrollment::factory()->for($trainee, 'trainee')->for($unpaidTraining)->for($unpaidPeriod)->create(['fee' => 200]);
 
-        // Direct trainee registration payment should not appear in academic period groups
-        Payment::factory()->forTrainee($trainee)->create(['amount' => 25]);
+        // Direct trainee registration payment should appear at top level, not inside academic period groups
+        $registrationPayment = Payment::factory()->forTrainee($trainee)->create(['amount' => 25]);
 
         // Another trainee's payment must not leak into $trainee's groups
         $otherEnroll = Enrollment::factory()->for($otherTrainee, 'trainee')->for($alphaTraining)->for($periodA)->create(['fee' => 300]);
@@ -68,6 +68,7 @@ describe('trainee.payment nested resource', function () {
             $response = $this->getJson($this->apiUrl("/trainee/{$trainee->id}/payments"))
                 ->assertOk()
                 ->assertJsonStructure([
+                    'registration' => ['id', 'payable_type', 'payable_id', 'registrar_id', 'amount'],
                     'data' => [
                         '*' => [
                             'academic_period' => ['id', 'name', 'start_date', 'end_date'],
@@ -87,6 +88,11 @@ describe('trainee.payment nested resource', function () {
                         ],
                     ],
                 ]);
+
+            expect($response->json('registration.id'))->toBe($registrationPayment->id)
+                ->and($response->json('registration.payable_type'))->toBe('trainee')
+                ->and($response->json('registration.payable_id'))->toBe($trainee->id)
+                ->and($response->json('registration.amount'))->toEqual(25);
 
             $periods = collect($response->json('data'));
 
@@ -139,6 +145,13 @@ describe('trainee.payment nested resource', function () {
 
         // Trainee still cannot list global payments
         $this->getJson($this->apiUrl('/payments'))->assertForbidden();
+
+        // Trainee without a registration payment receives registration as null
+        Sanctum::actingAs($otherTrainee);
+
+        $this->getJson($this->apiUrl("/trainee/{$otherTrainee->id}/payments"))
+            ->assertOk()
+            ->assertJsonPath('registration', null);
 
         // Other trainee, trainer, and staff cannot view this trainee's payments
         foreach ([$otherTrainee, $trainer, $staff] as $forbiddenActor) {
